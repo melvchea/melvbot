@@ -6,6 +6,13 @@ set -u
 PATH="/home/melvbot/.local/bin:$PATH"
 export PATH
 
+# Runs as root (no User= in the unit) but the repo is owned by melvbot: without
+# this git refuses it ("dubious ownership") and ddeploy's CI gate reads 'wait'.
+GIT_CONFIG_COUNT=1
+GIT_CONFIG_KEY_0=safe.directory
+GIT_CONFIG_VALUE_0=/home/melvbot/melvbot-storage
+export GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
 # Live systemd unit may lack Environment= (sudo -n cannot install units).
 DOCKER_CONFIG="${DOCKER_CONFIG:-/home/melvbot/.docker}"
 export DOCKER_CONFIG

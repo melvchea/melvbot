@@ -28,7 +28,7 @@ run_tests() { # run_tests [test files...]: pass/fail counts, or the last 60 line
   if (( $# )); then files=("$@"); else files=(test/*.test.ts test/*/*.test.ts); fi
   out=$(node --import tsx --test "${files[@]}" 2>&1); rc=$?
   if (( rc == 0 )); then
-    printf '%s\n' "$out" | rg '^ℹ (tests|pass|fail) '
+    printf '%s\n' "$out" | grep -E '^ℹ (tests|pass|fail) '
   else
     printf '%s\n' "$out" | tail -n 60
   fi
