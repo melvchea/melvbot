@@ -1,5 +1,6 @@
 import { createConfirmation, type PendingConfirmation } from "../assistant/confirm.js";
 import { offerDismissedRecently } from "../assistant/conversation_store.js";
+import { webPrefix } from "../assistant/web_prefix.js";
 import { setLoadedNote, takeExpiredNotes, takeLoadedNote, type LoadedNote } from "../assistant/loaded_note.js";
 import { hashOfferSavePayload } from "../assistant/tools.js";
 import { PROCEDURE_NOTE_SLUGS } from "../note/note_schema.js";
@@ -10,6 +11,7 @@ import type { TelegramApi } from "./api.js";
 export const UNLOAD_NOTE_DATA = "ul:";
 export const CHECK_WEB_PREFIX = "cw:";
 const SAVE_TEXT_MAX_CHARS = 400;
+const QUOTED_MAX_CHARS = 2000;
 
 const LOAD_RE = /^\s*load\s+(?:note\s+([a-z0-9-]+)|([a-z0-9-]+)\s+note)(?![a-z0-9-])[\s.,;:]*([\s\S]*)$/i;
 const UNLOAD_RE = /^\s*unload(?:\s+note)?\s*[.!]*\s*$/i;
@@ -97,6 +99,25 @@ export function webSaveText(answer: string, now = new Date()): string {
 
 export type FooterInput = { chatKey: string; prompt: string; answer: string; noteSlug: string | null; noteLoaded: boolean; usedWeb: boolean; wroteNote: boolean };
 
+const BARE_WEB_RE = /^\s*(?:web|check (?:the )?web)\s*[.?!]*\s*$/i;
+const lastAsked = new Map<string, string>();
+
+export function rememberQuestion(chatKey: string, prompt: string): void {
+  lastAsked.set(chatKey, webPrefix(prompt).text);
+}
+
+/**
+ * A bare `web` re-asks with a search: the replied-to message when there is one, else the last question.
+ * Returns null when the text is not that, and an empty prompt when there is nothing to check.
+ */
+export function bareWebPrompt(chatKey: string, text: string, quoted: string): { prompt: string } | null {
+  if (!BARE_WEB_RE.test(text)) {
+    return null;
+  }
+  const question = quoted.trim().slice(0, QUOTED_MAX_CHARS) || lastAsked.get(chatKey);
+  return { prompt: question ? `web: ${question}` : "" };
+}
+
 const lastQuestion = new Map<string, { id: number; prompt: string }>();
 let questionId = 0;
 
@@ -118,7 +139,9 @@ export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text
  */
 export function noteFooter(input: FooterInput): NoteFooter | null {
   const { chatKey, noteSlug, usedWeb } = input;
-  const text = [noteSlug ? `${input.noteLoaded ? "📌" : "📎"} ${noteSlug}` : "", usedWeb ? "🌐 web" : ""].filter(Boolean).join(" · ");
+  // A loaded note already has its pinned banner: only the web mark and Save offer remain.
+  const label = noteSlug && !input.noteLoaded ? `📎 ${noteSlug}` : "";
+  const text = [label, usedWeb ? "🌐 web" : ""].filter(Boolean).join(" · ");
   if (!text) {
     return null;
   }

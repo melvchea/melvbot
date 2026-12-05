@@ -23,7 +23,7 @@ export const BUILTIN_COMMANDS = new Set(COMMAND_TABLE.map((c) => c.name));
 
 /** Message shortcuts, shown by `,help`. */
 export const SHORTCUTS: readonly string[] = [
-  "web: <question> searches first; think: <question> answers more carefully",
+  "web: <question> searches first (web alone re-checks); think: <question> answers more carefully",
   "load note <name> keeps a note for follow-ups; unload ends it",
 ];
 

@@ -9,7 +9,7 @@ import { LOADED_NOTE_IDLE_MS, setLoadedNote, takeExpiredNotes, useLoadedNote } f
 import { clearAllConfirmations, latestPendingConfirmationCode } from "../src/assistant/confirm.js";
 import { webPrefix } from "../src/assistant/web_prefix.js";
 import type { TelegramApi } from "../src/telegram/api.js";
-import { handleNoteDirective, noteFooter } from "../src/telegram/note_session.js";
+import { bareWebPrompt, handleNoteDirective, noteFooter, rememberQuestion } from "../src/telegram/note_session.js";
 
 test("load with a question pins the note and hands the question on; unknown slug in 'x note' form goes to Claude", async () => {
   const calls: string[] = [];
@@ -40,6 +40,14 @@ test("web answer stages a Save offer without writing; no offer for house-rules o
   const footer = noteFooter({ ...base, noteSlug: "bank-save" });
   assert.equal(footer?.offer?.action, "offer_save");
   assert.match(footer?.text ?? "", /\(web\): Use DCS\./);
+});
+
+test("bare web checks the replied-to message, else the last question; other text is left alone", () => {
+  assert.deepEqual(bareWebPrompt("telegram:9", "web", ""), { prompt: "" });
+  rememberQuestion("telegram:9", "web: card rates");
+  assert.deepEqual(bareWebPrompt("telegram:9", "Web?", ""), { prompt: "web: card rates" });
+  assert.deepEqual(bareWebPrompt("telegram:9", "web", "older answer"), { prompt: "web: older answer" });
+  assert.equal(bareWebPrompt("telegram:9", "web design tips", ""), null);
 });
 
 test("web prefix forces a search and keeps the save instruction out of the query", () => {

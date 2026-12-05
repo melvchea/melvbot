@@ -17,7 +17,7 @@ import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js
 import { handleProseCallback } from "./telegram/prose_callback_handler.js";
 import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
-import { CHECK_WEB_PREFIX, handleNoteDirective, noteFooter, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
+import { CHECK_WEB_PREFIX, handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
 import { shouldSendVoice, synthesizeMinimaxVoice } from "./media/tts.js";
@@ -378,6 +378,7 @@ async function enqueueAssistantTurn(
   ownerId: number | null = null,
   untrustedImageText?: string,
 ): Promise<void> {
+  rememberQuestion(chatKeyFor(chatId), prompt);
   const queue = getAssistantPromptQueue(api);
   const queueBusy = queue.isRunning() || queue.pendingCount() > 0;
   const label = initialProgressLabel(queueBusy);
@@ -678,6 +679,15 @@ async function processTextWithoutCommaCheck(
     }
   }
   noteTypedShortcut(text);
+  const check = bareWebPrompt(chatKeyFor(chatId), text, msg.reply_to_message?.text ?? msg.reply_to_message?.caption ?? "");
+  if (check) {
+    if (check.prompt) {
+      await enqueueAssistantTurn(api, chatId, check.prompt, null, incomingVoice, msg.from?.id ?? null);
+    } else {
+      await api.sendMessage(chatId, "No earlier question to check. Reply web to a message, or type web: <question>.");
+    }
+    return;
+  }
   const remaining = await handleNoteDirective(api, chatId, text);
   if (remaining === null) {
     return;
