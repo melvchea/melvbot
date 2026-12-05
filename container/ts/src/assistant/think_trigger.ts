@@ -14,6 +14,8 @@ export const THINK_PROSE_RULES: readonly { name: string; pattern: RegExp }[] = [
 ];
 
 export const THINK_LONG_TEXT_CHARS = 300;
+/** A long message that opens by asking to save a note is mostly pasted details, so its length alone never escalates. */
+const NOTE_SAVE_RE = /^\s*(?:update|save|amend)\b[^.?\n]{0,40}\bnote\b/i;
 
 /** Bare confirmations ("yes", "confirm", "ok go ahead") resume a pending action and never need thinking. */
 const CONFIRM_RE = /^\s*(?:yes|yep|yeah|y|ok(?:ay)?|sure|confirm(?:ed)?|go ahead|do it|please do|proceed|sounds good)(?:[\s,.!]+(?:please|thanks|go ahead|do it))*[\s.!]*$/i;
@@ -34,7 +36,7 @@ export function thinkTrigger(text: string): ThinkTrigger {
       return { think: true, rule: rule.name, text };
     }
   }
-  if (text.length > THINK_LONG_TEXT_CHARS) {
+  if (text.length > THINK_LONG_TEXT_CHARS && !NOTE_SAVE_RE.test(text)) {
     return { think: true, rule: "long", text };
   }
   if (/\?[^?]*\w[^?]*\?/.test(text)) {

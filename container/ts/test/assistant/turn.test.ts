@@ -150,8 +150,12 @@ test("think trigger: prefix is stripped, prose rule triggers, a short plain mess
     assert.equal((await run("update my house rules")).think, false);
     assert.equal((await run("what are my house rules?")).think, false);
     assert.equal((await run("what's in my trip note?")).think, false);
+    // Regression: pasted details in a note save used to escalate on length alone.
+    const pasted = "booking details ".repeat(30);
+    assert.equal((await run(`update and save note trip ${pasted}`)).think, false);
+    assert.equal((await run(`summarise this ${pasted}`)).think, true);
     const turns = recentTurns(1, dbPath);
-    assert.deepEqual(turns.map((t) => t.thinkRule), ["prefix", "compare", null, null, null, null, null, "prefix", null, null, null, null, null]);
+    assert.deepEqual(turns.map((t) => t.thinkRule), ["prefix", "compare", null, null, null, null, null, "prefix", null, null, null, null, null, null, "long"]);
     assert.equal(turns[0].model, "claude-sonnet-5-5");
   });
 });
