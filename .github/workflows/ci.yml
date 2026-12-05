@@ -1,4 +1,6 @@
 name: CI
+# Blank falls back to the commit subject; PR titles are too long.
+run-name: ${{ github.event_name == 'pull_request' && 'Check pull request' || '' }}
 
 on:
   push:
