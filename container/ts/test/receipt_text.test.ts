@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { friendlyCliOutput } from "../src/telegram/receipt_text.js";
+import { changedWindow, friendlyCliOutput } from "../src/telegram/receipt_text.js";
+
+// Bug: a replaced long line looked identical under Added and Removed.
+test("a long replaced line is shown from where it changed", () => {
+  const head = "x".repeat(300);
+  const [before, after] = changedWindow(`${head} 1.7% cashback`, `${head} 1.5% cashback`, 160);
+  assert.match(before, /1\.7%/);
+  assert.match(after, /1\.5%/);
+});
 
 // Bug: `note rename-slug` replied with its raw flat receipt JSON instead of the message sentence.
 test("friendlyCliOutput shows the message of a flat receipt", () => {

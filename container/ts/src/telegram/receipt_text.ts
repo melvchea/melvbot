@@ -13,6 +13,17 @@ function clip(line: string, max: number): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
+/** Two versions of a long line, both cut to a window that starts just before they first differ. */
+export function changedWindow(before: string, after: string, max: number): [string, string] {
+  let at = 0;
+  while (at < before.length && before[at] === after[at]) {
+    at += 1;
+  }
+  const start = Math.max(before.length, after.length) > max ? Math.max(0, at - 40) : 0;
+  const cut = (line: string) => clip(start > 0 ? `…${line.slice(start)}` : line, max);
+  return [cut(before), cut(after)];
+}
+
 function diffLines(prefix: string, lines: string[], max: number): string[] {
   const shown = lines.map((line) => line.trim()).filter(Boolean);
   const head = shown.slice(0, MAX_DIFF_LINES).map((line) => `${prefix} ${clip(line, max)}`);
@@ -33,11 +44,21 @@ function bulletBlock(label: string, lines: string[], max = MAX_LINE_CHARS): stri
   return shown.length > 0 ? ["", `${label}:`, ...shown] : [];
 }
 
+/** Pairs removed and added lines in order, so a changed long line shows the part that changed. */
+function windowedDiff(removed: string[], added: string[]): { removed: string[]; added: string[] } {
+  const out = { removed: removed.map((line) => line.trim()).filter(Boolean), added: added.map((line) => line.trim()).filter(Boolean) };
+  for (let i = 0; i < Math.min(out.removed.length, out.added.length); i += 1) {
+    [out.removed[i], out.added[i]] = changedWindow(out.removed[i], out.added[i], MAX_LINE_CHARS);
+  }
+  return out;
+}
+
 export function formatReceipt(receipt: WriteReceipt): string {
   const verb = NOTE_VERB_TEXT[receipt.action];
   const lines = [verb ? `${verb} ${receipt.target}` : `Saved: ${receipt.action} on ${receipt.target}`];
-  lines.push(...bulletBlock("Added", receipt.diff?.added ?? [], receipt.action === "note append-history" ? MAX_APPEND_LINE_CHARS : MAX_LINE_CHARS));
-  lines.push(...bulletBlock("Removed", receipt.diff?.removed ?? []));
+  const diff = windowedDiff(receipt.diff?.removed ?? [], receipt.diff?.added ?? []);
+  lines.push(...bulletBlock("Added", diff.added, receipt.action === "note append-history" ? MAX_APPEND_LINE_CHARS : MAX_LINE_CHARS));
+  lines.push(...bulletBlock("Removed", diff.removed));
   if (receipt.verified === false) {
     lines.push("Could not verify the write; please check it.");
   }

@@ -77,7 +77,7 @@ export async function handleNoteDirective(api: TelegramApi, chatId: number, text
   }
   const sent = (await api.sendMessage(
     chatId,
-    `📌 Loaded ${slug} (updated ${note.updated_at.slice(0, 10)}). Unload ends it; so do 30 idle minutes.\n${note.url}`,
+    `📌 Loaded ${slug} (updated ${note.updated_at.slice(0, 10)}). Unload ends it; so do 15 idle minutes.\n${note.url}`,
     { reply_markup: { inline_keyboard: [[{ text: "Unload", callback_data: UNLOAD_NOTE_DATA }]] } },
   )) as { message_id?: number } | null;
   const messageId = sent?.message_id ?? null;
@@ -134,33 +134,33 @@ export function takeCheckWebPrompt(chatKey: string, id: string): string | null {
 export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text: string; callback_data: string }[][] }; offer?: PendingConfirmation };
 
 /**
- * Code-rendered line under a reply: which Note was used and whether the web was searched. After a web
- * answer it carries the exact line a Save tap would write; otherwise a Check web button.
+ * Code-rendered message under a reply that used a Note. After a web answer it carries the exact line a
+ * Save tap would write; for a self-recalled Note it names it, with a Check web button.
  */
 export function noteFooter(input: FooterInput): NoteFooter | null {
   const { chatKey, noteSlug, usedWeb } = input;
   // A loaded note already has its pinned banner: only the web mark and Save offer remain.
   const label = noteSlug && !input.noteLoaded ? `📎 ${noteSlug}` : "";
-  const text = [label, usedWeb ? "🌐 web" : ""].filter(Boolean).join(" · ");
-  if (!text) {
+  const plain = label ? { text: label } : null;
+  if (!noteSlug) {
     return null;
   }
-  if (!noteSlug) {
-    return { text };
-  }
   if (!usedWeb) {
+    if (!label) {
+      return null;
+    }
     questionId += 1;
     lastQuestion.set(chatKey, { id: questionId, prompt: input.prompt });
-    return { text, replyMarkup: { inline_keyboard: [[{ text: "Check web", callback_data: `${CHECK_WEB_PREFIX}${questionId}` }]] } };
+    return { text: label, replyMarkup: { inline_keyboard: [[{ text: "Check web", callback_data: `${CHECK_WEB_PREFIX}${questionId}` }]] } };
   }
   const section = "## History";
   // Notes that steer behaviour never take web text from a button.
   const guarded = NO_HISTORY_WRITE_SLUGS.has(noteSlug) || (PROCEDURE_NOTE_SLUGS as readonly string[]).includes(noteSlug);
   if (guarded || input.wroteNote || offerDismissedRecently(noteSlug, section)) {
-    return { text };
+    return plain;
   }
   const saveText = webSaveText(input.answer);
-  const summary = `${text}\n\nSave to ${noteSlug}?\n• ${saveText}`;
+  const summary = `${label ? `${label}\n\n` : ""}Save to ${noteSlug}?\n• ${saveText}`;
   const offer = createConfirmation(chatKey, "offer_save", { slug: noteSlug, section, text: saveText, payloadHash: hashOfferSavePayload(noteSlug, section, saveText) }, summary);
   return { text: summary, offer };
 }

@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { conversationDbPath, DB_BUSY_TIMEOUT_MS, ensureConversationDb } from "./conversation_store.js";
 
 /** A loaded Note unloads after this long without a message that uses it. */
-export const LOADED_NOTE_IDLE_MS = 30 * 60_000;
+export const LOADED_NOTE_IDLE_MS = 15 * 60_000;
 
 export type LoadedNote = { chatKey: string; slug: string; pinMessageId: number | null };
 

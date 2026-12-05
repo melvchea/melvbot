@@ -15,6 +15,7 @@ import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
 import { handleProseCallback } from "./telegram/prose_callback_handler.js";
+import { recordInterceptExchange } from "./telegram/intercept_context.js";
 import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
 import { CHECK_WEB_PREFIX, handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
@@ -825,6 +826,8 @@ async function executeConfirmation(confirmation: PendingConfirmation, code: stri
       text = "Confirmed.";
     }
   }
+  // Claude never sees a button tap; without this it keeps calling the write pending.
+  recordInterceptExchange(confirmation.chatKey, `(tapped Confirm: ${confirmation.action})`, [text]);
   return text;
 }
 

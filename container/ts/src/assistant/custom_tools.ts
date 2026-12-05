@@ -39,6 +39,7 @@ import {
   WEB_SEARCH_READ_MAX_QUERIES,
   WEB_SEARCH_READ_MAX_PAGES,
 } from "./tools.js";
+import { changedWindow } from "../telegram/receipt_text.js";
 import { getVideogenRuntime, startVideogenJob } from "../telegram/videogen_job.js";
 import { assertWriteAllowedAfterUntrusted, isGuardedWriteAction } from "./write_guard.js";
 
@@ -194,12 +195,15 @@ function tagAsWeb(line: string): string {
   return `${match?.[1] ?? ""}(web): ${line.slice(match?.[0].length ?? 0)}`;
 }
 
+const STAGED_PAIR_MAX_CHARS = 500;
+
 /** Plain-language Confirm text for a staged Note write (no raw CLI argv). */
 export function stagedNoteSummary(action: string, argv: string[]): string {
   const slug = argv[2] ?? "";
   const rest = argv.slice(3).filter((a) => !a.startsWith("--"));
   if (action === "note replace-text") {
-    return `Update note ${slug}?\n\nReplace:\n• ${clipStaged(rest[0] ?? "")}\n\nWith:\n• ${clipStaged(rest[1] ?? "")}`;
+    const [oldText, newText] = changedWindow(rest[0] ?? "", rest[1] ?? "", STAGED_PAIR_MAX_CHARS);
+    return `Update note ${slug}?\n\nReplace:\n• ${oldText}\n\nWith:\n• ${newText}`;
   }
   if ((action === "note add" || action === "note replace-section") && argv.includes("--allow-shrink")) {
     return `${action === "note add" ? `Replace the whole note ${slug}?` : `Replace a section of note ${slug}?`} Old content not in the new text is deleted.\n\n• ${clipStaged(rest.join(" "))}`;
