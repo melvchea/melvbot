@@ -2,18 +2,20 @@ import type { WriteReceipt } from "../memory/change_log.js";
 
 const MAX_DIFF_LINES = 8;
 const MAX_LINE_CHARS = 160;
+/** An appended History line is the whole change, so the receipt shows it in full. */
+const MAX_APPEND_LINE_CHARS = 1000;
 
 function isWriteReceipt(value: unknown): value is WriteReceipt {
   return typeof value === "object" && value !== null && (value as { receipt?: unknown }).receipt === true;
 }
 
-function clip(line: string): string {
-  return line.length > MAX_LINE_CHARS ? `${line.slice(0, MAX_LINE_CHARS - 1)}…` : line;
+function clip(line: string, max: number): string {
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
 
-function diffLines(prefix: string, lines: string[]): string[] {
+function diffLines(prefix: string, lines: string[], max: number): string[] {
   const shown = lines.map((line) => line.trim()).filter(Boolean);
-  const head = shown.slice(0, MAX_DIFF_LINES).map((line) => `${prefix} ${clip(line)}`);
+  const head = shown.slice(0, MAX_DIFF_LINES).map((line) => `${prefix} ${clip(line, max)}`);
   const extra = shown.length - head.length;
   return extra > 0 ? [...head, `${prefix} …and ${extra} more`] : head;
 }
@@ -26,15 +28,15 @@ const NOTE_VERB_TEXT: Record<string, string> = {
   "note append-history": "Added to note",
 };
 
-function bulletBlock(label: string, lines: string[]): string[] {
-  const shown = diffLines("•", lines);
+function bulletBlock(label: string, lines: string[], max = MAX_LINE_CHARS): string[] {
+  const shown = diffLines("•", lines, max);
   return shown.length > 0 ? ["", `${label}:`, ...shown] : [];
 }
 
 export function formatReceipt(receipt: WriteReceipt): string {
   const verb = NOTE_VERB_TEXT[receipt.action];
   const lines = [verb ? `${verb} ${receipt.target}` : `Saved: ${receipt.action} on ${receipt.target}`];
-  lines.push(...bulletBlock("Added", receipt.diff?.added ?? []));
+  lines.push(...bulletBlock("Added", receipt.diff?.added ?? [], receipt.action === "note append-history" ? MAX_APPEND_LINE_CHARS : MAX_LINE_CHARS));
   lines.push(...bulletBlock("Removed", receipt.diff?.removed ?? []));
   if (receipt.verified === false) {
     lines.push("Could not verify the write; please check it.");

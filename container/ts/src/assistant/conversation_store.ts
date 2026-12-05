@@ -52,6 +52,11 @@ export function conversationDbPath(): string {
 /** Wait this long on a locked DB (daemon startup vs doctor/CLI writes) instead of failing at once. */
 export const DB_BUSY_TIMEOUT_MS = 5000;
 
+/** Creates the schema for modules that open this database themselves. */
+export function ensureConversationDb(dbPath = conversationDbPath()): void {
+  openDb(dbPath).close();
+}
+
 function openDb(dbPath = conversationDbPath()): DatabaseSync {
   const dir = path.dirname(dbPath);
   if (!existsSync(dir)) {
@@ -123,6 +128,14 @@ function openDb(dbPath = conversationDbPath()): DatabaseSync {
     CREATE TABLE IF NOT EXISTS save_events (
       accepted INTEGER NOT NULL,
       created_at TEXT NOT NULL
+    )
+  `);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS loaded_notes (
+      chat_key TEXT PRIMARY KEY,
+      slug TEXT NOT NULL,
+      used_at INTEGER NOT NULL,
+      pin_message_id INTEGER
     )
   `);
   db.exec(`

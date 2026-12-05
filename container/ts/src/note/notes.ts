@@ -30,7 +30,7 @@ export function assertHouseRulesSize(slug: string, body: string, previousBody: s
 const NOTE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SIMILAR_TOKEN_MIN_LENGTH = 4;
 const HISTORY_HEADING = "## History";
-const NO_HISTORY_WRITE_SLUGS = new Set<string>(["about-me", "house-rules"]);
+export const NO_HISTORY_WRITE_SLUGS = new Set<string>(["about-me", "house-rules"]);
 
 export function findSimilarNoteSlugs(
   title: string,
@@ -697,6 +697,12 @@ async function rewriteNoteBody(
   return { receipt };
 }
 
+/** The caller may have dated the text already: keep one date and one (auto). */
+export function autoHistoryLine(dateStamp: string, text: string): string {
+  const rest = text.replace(new RegExp(`^(?:-\\s*)?(?:${dateStamp}\\s*)?(?:\\(auto\\)\\s*)?(?:${dateStamp}\\s*)?`), "");
+  return `- ${dateStamp} (auto) ${rest}`;
+}
+
 /**
  * Append-only write used by promote-to-note: adds one dated (auto) line
  * under `## History`, creating the heading if it's missing. Leaves every
@@ -730,7 +736,7 @@ export async function appendNoteHistory(
     );
   }
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const line = `- ${dateStamp} (auto) ${cleanedText}`;
+  const line = autoHistoryLine(dateStamp, cleanedText);
   const body = insertAutoHistoryLine(existing.body, line);
   const beforeSnapshot: NoteSnapshot = {
     slug: cleaned,

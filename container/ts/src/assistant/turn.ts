@@ -21,8 +21,10 @@ import { NO_RECALL, recallPrefix } from "./recall.js";
 import { prefetchRule, ruleTriggerSearches } from "./rule_prefetch.js";
 import { buildSystemPromptFrozen } from "./system_prompt.js";
 import { thinkTrigger } from "./think_trigger.js";
+import { useLoadedNote } from "./loaded_note.js";
+import { webPrefix } from "./web_prefix.js";
 import { loadAssistantToml, type AssistantToml } from "./toml.js";
-import { formatWebSearchResults, openWebResearchQuery, webSearch } from "./tools.js";
+import { formatWebSearchResults, openWebResearchQuery, OPEN_WEB_RESEARCH_MAX_QUERY_CHARS, webSearch } from "./tools.js";
 
 import type { PendingConfirmation } from "./confirm.js";
 import { takeInterceptContext } from "../telegram/intercept_context.js";
@@ -162,6 +164,11 @@ export type RunTurnResult = {
   ms: number;
   status: "ok" | "pending_confirmation" | "fallback" | "empty";
   pendingConfirmation?: PendingConfirmation;
+  /** The Note this turn drew on (loaded, or recalled by itself), for the reply footer. */
+  noteSlug: string | null;
+  noteLoaded: boolean;
+  usedWeb: boolean;
+  wroteNote: boolean;
 };
 
 /**
@@ -174,7 +181,9 @@ export type RunTurnResult = {
 export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}): Promise<RunTurnResult> {
   const startedAt = Date.now();
   // Intercepts and media never reach here, so the trigger only sees text that becomes a Claude turn.
-  const trigger = rawOptions.chatKey !== null && rawOptions.source === "telegram" ? thinkTrigger(rawOptions.prompt) : { think: false, rule: null, text: rawOptions.prompt };
+  const interactive = rawOptions.chatKey !== null && rawOptions.source === "telegram";
+  const web = interactive ? webPrefix(rawOptions.prompt) : { forced: false, text: rawOptions.prompt, query: "" };
+  const trigger = interactive ? thinkTrigger(web.text) : { think: false, rule: null, text: web.text };
   const options = trigger.text === rawOptions.prompt ? rawOptions : { ...rawOptions, prompt: trigger.text };
   const assistantToml = deps.assistantToml ?? loadAssistantToml();
   const claudeTurn = deps.claudeTurn ?? runClaudeTurn;
@@ -183,9 +192,11 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
 
   const useRecall = deps.systemPrompt === undefined && options.chatKey !== null;
   const preStarted = Date.now();
+  const loadedSlug = options.chatKey !== null ? useLoadedNote(options.chatKey, Date.now(), dbPath) : null;
   const rulePrefetchPromise = useRecall ? prefetchRule(options.prompt) : Promise.resolve(null); // rule body + its data, so the model skips read_rule
   // A rule whose data already includes a web search replaces the generic open-research prefetch (no duplicate searches).
-  const searchQuery = useRecall && ruleTriggerSearches(options.prompt) ? null : openWebResearchQuery(options.prompt);
+  const autoQuery = useRecall && ruleTriggerSearches(options.prompt) ? null : openWebResearchQuery(options.prompt);
+  const searchQuery = web.forced ? web.query.slice(0, OPEN_WEB_RESEARCH_MAX_QUERY_CHARS) : autoQuery;
   const systemPromise = deps.systemPrompt !== undefined ? Promise.resolve(deps.systemPrompt) : buildSystemPromptFrozen().then((built) => built.text);
   // Web prefetch, note recall, system prompt and rule prefetch are independent; run them together.
   const webPrefetchPromise = searchQuery
@@ -206,7 +217,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
   }
   const [prefetch, recall, system, rulePrefetch] = await Promise.all([
     webPrefetchPromise,
-    useRecall ? recallPrefix(options.prompt, dbPath) : Promise.resolve(NO_RECALL),
+    useRecall ? recallPrefix(options.prompt, dbPath, loadedSlug) : Promise.resolve(NO_RECALL),
     systemPromise,
     rulePrefetchPromise,
   ]);
@@ -274,6 +285,9 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     }
   }
 
+  if (loadedSlug !== null) {
+    userText = `Loaded note: ${loadedSlug} (questions and saves refer to it unless this message names another).\n\n${userText}`;
+  }
   userText = `${sgtNowStamp(new Date())}\n${userText}`;
 
   let outcome: ClaudeTurnResult;
@@ -395,6 +409,10 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     ms: Date.now() - startedAt,
     status,
     pendingConfirmation: outcome.pendingConfirmation,
+    noteSlug: loadedSlug ?? (recall.key !== null ? recall.slug : null),
+    noteLoaded: loadedSlug !== null,
+    usedWeb: prefetch !== null || outcome.toolNames.some((name) => /web_(search|fetch)/.test(name)),
+    wroteNote: outcome.toolNames.some((name) => name.endsWith("offer_save")) || (outcome.cliCmds ?? []).some((cmd) => /^note (add|append-history|replace|prune)/.test(cmd)),
   };
 }
 

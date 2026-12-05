@@ -189,6 +189,11 @@ export function stageShrinkError(action: string, argv: readonly string[], oldBod
   );
 }
 
+function tagAsWeb(line: string): string {
+  const match = /^\s*(\d{4}-\d{2}-\d{2}\s*)?(?:\((?:user|inferred|web)\)\s*:?\s*)?/.exec(line);
+  return `${match?.[1] ?? ""}(web): ${line.slice(match?.[0].length ?? 0)}`;
+}
+
 /** Plain-language Confirm text for a staged Note write (no raw CLI argv). */
 export function stagedNoteSummary(action: string, argv: string[]): string {
   const slug = argv[2] ?? "";
@@ -208,8 +213,12 @@ export async function runMelvbotCliInner(args: ToolArgs, state: McpTurnState): P
   if (!Array.isArray(rawArgs) || !rawArgs.every((value) => typeof value === "string")) {
     return textResult("melvbot_cli requires arguments: { args: string[] }", true);
   }
-  const argv = rawArgs as string[];
+  let argv = rawArgs as string[];
   const action = cliAction(argv);
+  // A History line written after reading outside content must not claim the user said it.
+  if (action === "note append-history" && state.untrustedContentSeen && argv[3] !== undefined) {
+    argv = [...argv.slice(0, 3), tagAsWeb(argv[3]), ...argv.slice(4)];
+  }
   if (action === "note get" && argv.length === 3) {
     // Live read, not the read cache: the revision_id returned here is the one the next write must send.
     return guarded(async () => {

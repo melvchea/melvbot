@@ -15,6 +15,7 @@ import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
 import { handleProseCallback } from "./telegram/prose_callback_handler.js";
+import { CHECK_WEB_PREFIX, handleNoteDirective, noteFooter, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
 import { shouldSendVoice, synthesizeMinimaxVoice } from "./media/tts.js";
@@ -440,6 +441,19 @@ function keyboardForConfirmation(confirmation: { code: string; action: string })
 
 const TYPING_REFRESH_MS = 4000;
 
+/** The answer is already delivered, so a footer failure is only logged. */
+async function sendNoteFooter(api: TelegramApi, chatId: number, input: Parameters<typeof noteFooter>[0]): Promise<void> {
+  try {
+    const footer = noteFooter(input);
+    if (footer) {
+      const markup = footer.offer ? saveOfferKeyboard(footer.offer.code) : footer.replyMarkup;
+      await api.sendMessage(chatId, footer.text, markup ? { reply_markup: markup } : undefined);
+    }
+  } catch (error) {
+    console.error("note footer failed", error);
+  }
+}
+
 async function executeAssistantTurn(api: TelegramApi, job: AssistantPromptJob, signal: AbortSignal): Promise<void> {
   const { chatId, chatKey, prompt, untrustedImageText, incomingVoice, progressMessageId: progressId } = job;
   let draft = "";
@@ -537,6 +551,7 @@ async function executeAssistantTurn(api: TelegramApi, job: AssistantPromptJob, s
       return;
     }
     await deliverAnswer(api, chatId, result.text.trim(), progressId, true);
+    await sendNoteFooter(api, chatId, { chatKey, prompt, answer: result.text.trim(), ...result });
     await maybeSendVoiceReply(api, chatId, result.text.trim(), incomingVoice);
   } catch (error) {
     typingActive = false;
@@ -655,6 +670,14 @@ async function processTextWithoutCommaCheck(
       await api.sendMessage(chatId, await executeConfirmation(confirmation, confirmation.code));
       return;
     }
+  }
+  const remaining = await handleNoteDirective(api, chatId, text);
+  if (remaining === null) {
+    return;
+  }
+  if (remaining !== text) {
+    await handlePrompt(api, msg, remaining, incomingVoice);
+    return;
   }
   if (
     await dispatchProseIntercept(api, msg, text, {
@@ -938,6 +961,19 @@ export async function handleCallback(
     return;
   }
   const data = update.data ?? "";
+  const tapChatId = update.message?.chat.id;
+  if (data === UNLOAD_NOTE_DATA && tapChatId !== undefined) {
+    await api.answerCallback(update.id, await unloadNote(api, tapChatId));
+    return;
+  }
+  if (data.startsWith(CHECK_WEB_PREFIX) && tapChatId !== undefined) {
+    const prompt = takeCheckWebPrompt(chatKeyFor(tapChatId), data.slice(CHECK_WEB_PREFIX.length));
+    await api.answerCallback(update.id, prompt === null ? "Expired or already used" : undefined);
+    if (prompt !== null) {
+      await enqueueAssistantTurn(api, tapChatId, `web: ${prompt}`, null, false, update.from.id);
+    }
+    return;
+  }
   if (data.startsWith(CONFIRM_YES_PREFIX)) {
     await handleConfirmCallback(api, update, data.slice(CONFIRM_YES_PREFIX.length), true);
     return;
@@ -1012,6 +1048,8 @@ export async function pollLoop(api: TelegramApi): Promise<void> {
   startReminderTicker(api);
   let offset = nextGetUpdatesOffset();
   for (;;) {
+    // Long polls return at least every 50 s, so an idle loaded note's banner comes down without its own timer.
+    await unpinExpiredNotes(api).catch((error) => console.error("unpin sweep failed", error));
     let updates: TelegramUpdate[];
     try {
       updates = await api.getUpdates(offset, 50);

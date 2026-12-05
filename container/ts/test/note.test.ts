@@ -5,6 +5,7 @@ import path from "node:path";
 
 import {
   appendNoteHistory,
+  autoHistoryLine,
   assertHouseRulesSize,
   overwriteGuardError,
   pruneBodyBefore,
@@ -15,6 +16,11 @@ import { trashDriveFile } from "../src/note/notes_google.js";
 import { setMelvbotEnv } from "./helpers/env.js";
 import { jsonResponse, stubFetch } from "./helpers/fetch.js";
 import { tempDir } from "./helpers/temp.js";
+
+test("a History line the caller already dated keeps one date, and another date survives", () => {
+  assert.equal(autoHistoryLine("2026-12-05", "2026-12-05 (user): card is hers"), "- 2026-12-05 (auto) (user): card is hers");
+  assert.equal(autoHistoryLine("2026-12-05", "2026-10-08 chose model X"), "- 2026-12-05 (auto) 2026-10-08 chose model X");
+});
 
 test("appendNoteHistory refuses about-me and house-rules before touching the network", async () => {
   await assert.rejects(() => appendNoteHistory("about-me", "some fact"), /refuses about-me/);

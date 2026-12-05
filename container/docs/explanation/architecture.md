@@ -22,6 +22,7 @@ flowchart TB
 ## One chat turn
 
 1. The poller receives a message. Comma commands and whole-message phrasings (weather, calendar, tasks, note and sheet lists) are answered directly, with no model.
+   `load note <slug>` / `unload` (`telegram/note_session.ts`) pin one Note for the chat until 30 idle minutes; `web:` or "from latest internet" forces a search; a code-rendered footer under the reply shows the Note and web use, with Check web or Save buttons.
 2. Otherwise `turn.ts` runs three things in parallel: an optional web-search prefetch, note recall (best FTS match from the cached index), and the system prompt (cached, refreshed in the background).
 3. `claude_session.ts` runs one Claude Agent SDK `query()`. A chat's session is continued with `resume`; its transcript lives under `~/.claude` on the runtime volume.
 4. The agent has no built-in tools. It can only call the `melvbot` MCP tools. Confirmation gating and the untrusted-content write guard run inside those tools.

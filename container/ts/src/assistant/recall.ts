@@ -130,9 +130,10 @@ export type RecallResult = { text: string; key: string | null; slug: string | nu
 export const NO_RECALL: RecallResult = { text: "", key: null, slug: null, score: null };
 
 /** Injects the best-matching Note (plus a close runner-up) so recall does not depend on the model calling `note get`. */
-export async function recallPrefix(query: string, dbPath?: string): Promise<RecallResult> {
+export async function recallPrefix(query: string, dbPath?: string, loadedSlug: string | null = null): Promise<RecallResult> {
   const notes = await noteIndexForRecall(dbPath);
-  const picks = selectNotesForInjection(rankNotes(query, notes, dbPath));
+  // A loaded Note replaces ranking: it is the only one injected, with the full budget.
+  const picks = loadedSlug !== null ? [{ slug: loadedSlug, score: 0 }] : selectNotesForInjection(rankNotes(query, notes, dbPath));
   const blocks: string[] = [];
   const keys: string[] = [];
   const total = RECALL_BODY_MAX_CHARS;
