@@ -15,6 +15,7 @@ export const CONFIRM_REQUIRED_ACTIONS: ReadonlySet<string> = new Set([
   "sheet rules set",
   "sheet rules delete",
   "sheet create",
+  "sheet pin",
   "note delete",
   "note rename-slug",
   "cron add",

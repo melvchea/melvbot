@@ -566,7 +566,7 @@ const MELVBOT_CLI_DESCRIPTION =
       "`house-rules`/`about-me` always need a Confirm " +
       "tap, posted automatically — no separate confirm flag. " +
       "Some actions (note add on a new or about-me/house-rules slug, note delete, sheet spend/ev void, " +
-      "sheet create, sheet rules set/delete, cron add/update/enable/disable/delete, google tasks/calendar delete) always need " +
+      "sheet create, sheet pin, sheet rules set/delete, cron add/update/enable/disable/delete, google tasks/calendar delete) always need " +
       "Confirm: call the tool NOW, this turn — the Confirm/Cancel buttons are posted automatically only when you " +
       "actually call it. Never write 'Confirm?' or describe a plan and wait; that posts no button and the user " +
       "cannot proceed. If a prior turn's tool call already returned 'this action needs confirmation', do not call " +

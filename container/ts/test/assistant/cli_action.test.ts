@@ -33,6 +33,16 @@ test("telegram sheet create only queues a Confirm and never creates; cron is ref
   assert.equal(cron.isError, true);
 });
 
+test("telegram sheet pin only queues a Confirm naming the slot; cron is refused", async () => {
+  const argv = ["sheet", "pin", "ev", "--spreadsheet-id", "abc123"];
+  const state = newMcpTurnState("telegram", "chat-1", "pin this sheet", false);
+  const result = await runMelvbotCliInner({ args: argv }, state);
+  assert.match(result.content[0].text, /needs confirmation/);
+  assert.match(state.pendingConfirmation?.summary ?? "", /sheet pin ev --spreadsheet-id abc123/);
+  const cron = await runMelvbotCliInner({ args: argv }, newMcpTurnState("cron", null, "", false));
+  assert.equal(cron.isError, true);
+});
+
 test("DCA cron turn refuses web tools; normal turns keep them", async () => {
   const blocked = await webBlocked(newMcpTurnState("cron", null, "", false, true));
   assert.equal(blocked?.isError, true);
