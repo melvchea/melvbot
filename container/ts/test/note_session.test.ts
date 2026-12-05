@@ -42,6 +42,7 @@ test("bare web checks the replied-to message, else the last question; other text
   rememberQuestion("telegram:9", "web: card rates");
   assert.deepEqual(bareWebPrompt("telegram:9", "Web?", ""), { prompt: "web: card rates" });
   assert.deepEqual(bareWebPrompt("telegram:9", "web", "older answer"), { prompt: "web: older answer" });
+  assert.deepEqual(bareWebPrompt("telegram:9", "Search web", ""), { prompt: "web: card rates" });
   assert.equal(bareWebPrompt("telegram:9", "web design tips", ""), null);
 });
 

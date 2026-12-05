@@ -73,7 +73,7 @@ export function webSaveText(answer: string, now = new Date()): string {
 
 export type FooterInput = { chatKey: string; prompt: string; answer: string; noteSlug: string | null; noteLoaded: boolean; usedWeb: boolean; wroteNote: boolean };
 
-const BARE_WEB_RE = /^\s*(?:web|check (?:the )?web)\s*[.?!]*\s*$/i;
+const BARE_WEB_RE = /^\s*(?:web|(?:check|search) (?:the )?web)\s*[.?!]*\s*$/i;
 const lastAsked = new Map<string, string>();
 
 export function rememberQuestion(chatKey: string, prompt: string): void {
@@ -95,7 +95,7 @@ export function bareWebPrompt(chatKey: string, text: string, quoted: string): { 
 const lastQuestion = new Map<string, { id: number; prompt: string }>();
 let questionId = 0;
 
-/** The prompt behind a Check web button; null when a newer one replaced it or it was used. */
+/** The prompt behind a Search web button; null when a newer one replaced it or it was used. */
 export function takeCheckWebPrompt(chatKey: string, id: string): string | null {
   const entry = lastQuestion.get(chatKey);
   if (!entry || String(entry.id) !== id) {
@@ -109,7 +109,7 @@ export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text
 
 /**
  * Code-rendered message under a reply that used a Note. After a web answer it carries the exact line a
- * Save tap would write; for a self-recalled Note it names it, with a Check web button.
+ * Save tap would write; for a self-recalled Note it names it, with a Search web button.
  */
 export function noteFooter(input: FooterInput): NoteFooter | null {
   const { chatKey, noteSlug, usedWeb } = input;
@@ -125,7 +125,7 @@ export function noteFooter(input: FooterInput): NoteFooter | null {
     }
     questionId += 1;
     lastQuestion.set(chatKey, { id: questionId, prompt: input.prompt });
-    return { text: label, replyMarkup: { inline_keyboard: [[{ text: "Check web", callback_data: `${CHECK_WEB_PREFIX}${questionId}` }]] } };
+    return { text: label, replyMarkup: { inline_keyboard: [[{ text: "Search web", callback_data: `${CHECK_WEB_PREFIX}${questionId}` }]] } };
   }
   const section = "## History";
   // Notes that steer behaviour never take web text from a button.
