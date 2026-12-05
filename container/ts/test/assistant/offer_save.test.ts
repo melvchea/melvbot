@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { assertOfferSaveAllowed, mergeSaveSection } from "../../src/assistant/tools.js";
+import { assertOfferSaveAllowed, buildOfferSaveSummary, mergeSaveSection } from "../../src/assistant/tools.js";
+import { confirmBody } from "../../src/telegram/confirm_body.js";
+
+test("a Save offer on a long History still fits one Telegram message, buttons included", () => {
+  const body = `## History\n${"- 2026-12-01 (user): an older line\n".repeat(300)}`;
+  assert.ok(buildOfferSaveSummary("bank-save", "## History", "new fact", body).length < 200);
+  assert.ok(confirmBody("a".repeat(3000), "s".repeat(5000)).length <= 4096);
+});
 
 test("an unknown slug is refused; ## Rules as a section is refused", () => {
   assert.throws(() => assertOfferSaveAllowed("no-such-note", "## Current pick", ["phone-buy"]), /unknown note slug/);

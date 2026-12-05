@@ -264,13 +264,7 @@ export function buildOfferSaveSummary(
 ): string {
   const merged = mergeSaveSection(existingBody, section, text);
   validateProcedureNoteBody(slug, merged, existingBody);
-  const bounds = sectionBounds(existingBody, section);
-  const beforeSection = bounds
-    ? existingBody.slice(bounds.start + section.length, bounds.end).trim() || "(empty)"
-    : "(missing)";
-  const afterSection = bounds
-    ? merged.slice(bounds.start + section.length, bounds.end).trim()
-    : mergeSaveSection("", section, text).slice(section.length).trim();
+  // Only the change is shown: echoing whole sections once pushed the message past Telegram's limit.
   const parts = [
     `Save to ${slug} (${section})?`,
     "",
@@ -285,7 +279,6 @@ export function buildOfferSaveSummary(
       parts.push("", `Will move previous pick to History: ${oldPick} → ${newPick} (${dateStamp})`);
     }
   }
-  parts.push("", `Section before: ${beforeSection}`, `Section after: ${afterSection}`);
   return parts.join("\n");
 }
 

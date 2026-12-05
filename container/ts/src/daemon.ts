@@ -15,6 +15,7 @@ import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
 import { handleProseCallback } from "./telegram/prose_callback_handler.js";
+import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
 import { CHECK_WEB_PREFIX, handleNoteDirective, noteFooter, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
@@ -545,7 +546,7 @@ async function executeAssistantTurn(api: TelegramApi, job: AssistantPromptJob, s
     if (result.status === "pending_confirmation" && result.pendingConfirmation) {
       const confirmation = result.pendingConfirmation;
       const answer = result.text.trim();
-      const body = answer ? `${answer}\n\n${confirmation.summary}` : confirmation.summary;
+      const body = confirmBody(answer, confirmation.summary);
       const assembled = assembleTelegram({ body });
       const messageId = await postAssembled(api, chatId, assembled, progressId, {
         replyMarkup: keyboardForConfirmation(confirmation),
