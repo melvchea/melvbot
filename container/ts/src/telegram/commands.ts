@@ -21,10 +21,17 @@ const COMMAND_ALIASES: Record<string, string> = Object.fromEntries(COMMAND_TABLE
 
 export const BUILTIN_COMMANDS = new Set(COMMAND_TABLE.map((c) => c.name));
 
-/** Text for `,help`, at most 12 lines. */
+/** Message shortcuts, shown by `,help`. */
+export const SHORTCUTS: readonly string[] = [
+  "web: <question> searches first; think: <question> answers more carefully",
+  "load note <name> keeps a note for follow-ups; unload ends it",
+];
+
+/** Text for `,help`, at most 14 lines. */
 export function helpText(): string {
   return [
     ...COMMAND_TABLE.map((c) => `,${c.name} (,${c.alias}): ${c.help}`),
+    ...SHORTCUTS,
     "Instant phrases:",
     ...INSTANT_PHRASES.map((p) => `- ${p}`),
   ].join("\n");

@@ -15,6 +15,7 @@ import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
 import { handleProseCallback } from "./telegram/prose_callback_handler.js";
+import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
 import { CHECK_WEB_PREFIX, handleNoteDirective, noteFooter, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
@@ -449,6 +450,10 @@ async function sendNoteFooter(api: TelegramApi, chatId: number, input: Parameter
       const markup = footer.offer ? saveOfferKeyboard(footer.offer.code) : footer.replyMarkup;
       await api.sendMessage(chatId, footer.text, markup ? { reply_markup: markup } : undefined);
     }
+    const tip = shortcutTip(input);
+    if (tip) {
+      await api.sendMessage(chatId, tip);
+    }
   } catch (error) {
     console.error("note footer failed", error);
   }
@@ -671,6 +676,7 @@ async function processTextWithoutCommaCheck(
       return;
     }
   }
+  noteTypedShortcut(text);
   const remaining = await handleNoteDirective(api, chatId, text);
   if (remaining === null) {
     return;

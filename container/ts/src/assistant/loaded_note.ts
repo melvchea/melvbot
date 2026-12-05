@@ -7,7 +7,7 @@ export const LOADED_NOTE_IDLE_MS = 30 * 60_000;
 
 export type LoadedNote = { chatKey: string; slug: string; pinMessageId: number | null };
 
-function withDb<T>(run: (db: DatabaseSync) => T, dbPath = conversationDbPath()): T {
+export function withDb<T>(run: (db: DatabaseSync) => T, dbPath = conversationDbPath()): T {
   ensureConversationDb(dbPath);
   const db = new DatabaseSync(dbPath, { timeout: DB_BUSY_TIMEOUT_MS });
   try {

@@ -131,6 +131,13 @@ function openDb(dbPath = conversationDbPath()): DatabaseSync {
     )
   `);
   db.exec(`
+    CREATE TABLE IF NOT EXISTS shortcut_tips (
+      shortcut TEXT PRIMARY KEY,
+      used INTEGER NOT NULL DEFAULT 0,
+      shown_at INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS loaded_notes (
       chat_key TEXT PRIMARY KEY,
       slug TEXT NOT NULL,
