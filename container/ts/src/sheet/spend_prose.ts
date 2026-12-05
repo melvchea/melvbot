@@ -1,5 +1,6 @@
 import { listSpend, type SpendSummaryJson } from "./spend_list.js";
 import type { SpendCard } from "./spend_cycle.js";
+import { hasThirdCard } from "./toml.js";
 import { cardLabel, displayNames, type DisplayNames } from "../profile.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -10,6 +11,7 @@ const ASK_SUBJECTS = new Set(["spend", "card spend"]);
 
 const CARD1: SpendCard = { owner: "owner1", card: "card1" };
 const CARD2: SpendCard = { owner: "owner2", card: "card2" };
+const CARD3: SpendCard = { owner: "owner1", card: "card3" };
 
 type AliasTable = { map: ReadonlyMap<string, SpendCard>; phrases: string[]; alt: string };
 let aliasCache: { names: DisplayNames; table: AliasTable } | undefined;
@@ -32,6 +34,10 @@ function aliasTable(): AliasTable {
       [names.card2.toLowerCase(), CARD2],
       [cardLabel("owner2", "card2").toLowerCase(), CARD2],
       ["remb", CARD2],
+      ["owner1b", CARD3],
+      ["card3", CARD3],
+      [names.card3.toLowerCase(), CARD3],
+      [cardLabel("owner1", "card3").toLowerCase(), CARD3],
     ]);
     const phrases = [...map.keys()].sort((a, b) => b.split(" ").length - a.split(" ").length);
     aliasCache = { names, table: { map, phrases, alt: phrases.join("|") } };
@@ -41,7 +47,8 @@ function aliasTable(): AliasTable {
 
 export function spendCardAsk(): string {
   const names = displayNames();
-  return `Name ${names.card2} or ${names.card1}.`;
+  const third = hasThirdCard() ? `, ${names.card3}` : "";
+  return `Name ${names.card2}${third} or ${names.card1}.`;
 }
 
 type IsoDate = { y: number; m: number; d: number };
@@ -120,7 +127,7 @@ function amountCell(amount: string): string {
 }
 
 export function formatSpendShow(summary: SpendSummaryJson): string {
-  const label = cardLabel(summary.owner as "owner1" | "owner2", summary.card as "card1" | "card2");
+  const label = cardLabel(summary.owner as "owner1" | "owner2", summary.card as SpendCard["card"]);
   const title = `**${label} — ${rangeLabel(summary.cycle_start, summary.cycle_end)}**`;
   const lines = summary.entries.map(
     (entry) =>

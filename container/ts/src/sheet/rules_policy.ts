@@ -2,9 +2,10 @@ import {
   OWNER2_CARD2_LIMIT_FALLBACK,
   OWNER2_CARD2_TARGET_FALLBACK,
   OWNER1_CARD1_TARGET_FALLBACK,
+  OWNER1B_TARGET_FALLBACK,
   type SpendCard,
 } from "./spend_cycle.js";
-import { loadSheetsToml } from "./toml.js";
+import { spendSheetId } from "./toml.js";
 import { assertSheetHeaders, namedRows, sheetValues } from "./sheets.js";
 import { RULES_TAB } from "./rules.js";
 
@@ -15,10 +16,6 @@ export type SpendPolicy = {
   limit: string | null;
   policySource: "sheet" | "fallback";
 };
-
-function spreadsheetIdFor(owner: SpendCard["owner"], ids: ReturnType<typeof loadSheetsToml>): string {
-  return owner === "owner1" ? ids.owner1SpreadsheetId : ids.owner2SpreadsheetId;
-}
 
 async function readRulesByKey(spreadsheetId: string): Promise<Map<string, string>> {
   const values = await sheetValues(spreadsheetId, RULES_TAB);
@@ -40,15 +37,13 @@ async function readRulesByKey(spreadsheetId: string): Promise<Map<string, string
  * key is missing or fails RULES_MONEY_RE.
  */
 export async function spendCardPolicy(card: SpendCard): Promise<SpendPolicy> {
-  const ids = loadSheetsToml();
-  const spreadsheetId = spreadsheetIdFor(card.owner, ids);
-  const byKey = await readRulesByKey(spreadsheetId);
-  if (card.owner === "owner1" && card.card === "card1") {
+  const byKey = await readRulesByKey(spendSheetId(card));
+  if (card.owner === "owner1") {
     const target = byKey.get("target");
     if (target && RULES_MONEY_RE.test(target)) {
       return { target, limit: null, policySource: "sheet" };
     }
-    return { target: OWNER1_CARD1_TARGET_FALLBACK, limit: null, policySource: "fallback" };
+    return { target: card.card === "card3" ? OWNER1B_TARGET_FALLBACK : OWNER1_CARD1_TARGET_FALLBACK, limit: null, policySource: "fallback" };
   }
   const target = byKey.get("target");
   const limit = byKey.get("limit");

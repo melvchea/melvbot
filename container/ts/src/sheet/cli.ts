@@ -2,7 +2,10 @@ import { cardLabel, displayNames, vehicleName } from "../profile.js";
 import { EV_ADD_USAGE, SPEND_ADD_USAGE, parseEvAddArgs, parseSpendAddBatch } from "./add_args.js";
 import { applySheetRename, type SheetName } from "./sheet_prose.js";
 import { listSpend, listSpendAll } from "./spend_list.js";
-import { readSheetRules } from "./rules.js";
+import { RULES_TAB, readSheetRules } from "./rules.js";
+import { ensureSheetTabs } from "./sheets.js";
+import { hasThirdCard } from "./toml.js";
+import { OWNER1B_TARGET_FALLBACK, OWNER1_TX_HEADERS, TRANSACTIONS_TAB } from "./spend_cycle.js";
 import { upsertSpend, voidSpend } from "./spend_write.js";
 import { listEv } from "./ev_list.js";
 import { upsertEv, voidEv } from "./ev_write.js";
@@ -18,7 +21,7 @@ const RULES_SET_USAGE =
 const SPEND_LIST_USAGE =
   "usage: melvbot sheet spend list --owner <owner1|owner2> --card <card1|card2> [YYYY-MM-DD | --all]\n";
 const SPEND_VOID_USAGE = "usage: melvbot sheet spend void <id> [<id>...]\n";
-const SHEET_KEYS = new Set<SheetKey>(["owner1", "owner2", "ev"]);
+const SHEET_KEYS = new Set<SheetKey>(["owner1", "owner2", "ev", "owner1b"]);
 
 function asSheetKey(value: string | undefined): SheetKey | null {
   return value !== undefined && (SHEET_KEYS as Set<string>).has(value) ? (value as SheetKey) : null;
@@ -31,6 +34,10 @@ export function parseRulesArgs(rest: string[]): { sheet: SheetKey | null; rest: 
   const sheet =
     asSheetKey(rest[0]) ??
     (sameName(rest[0], names.owner1) ? "owner1" : sameName(rest[0], names.owner2) ? "owner2" : sameName(rest[0], names.vehicle) ? "ev" : null);
+  // "owner1 card3" (ids or names) means the third card's own Sheet.
+  if (sheet === "owner1" && [names.card3, "card3"].some((card) => sameName(rest[1], card))) {
+    return { sheet: "owner1b", rest: rest.slice(2) };
+  }
   const cardToken = [names.card1, names.card2, "card1", "card2"].some((card) => sameName(rest[1], card));
   return { sheet, rest: cardToken && sheet !== "ev" ? rest.slice(2) : rest.slice(1) };
 }
@@ -39,6 +46,7 @@ export const SHEET_PIN_KEYS: Record<string, string> = {
   owner1: "owner1_spreadsheet_id",
   owner2: "owner2_spreadsheet_id",
   ev: "ev_spreadsheet_id",
+  owner1b: "owner1b_spreadsheet_id",
 };
 
 /** One line per Sheet for the assistant's system-prompt recall index. */
@@ -47,6 +55,7 @@ export function sheetDescriptions(): Record<string, string> {
     owner1: `${cardLabel("owner1", "card1")} card spend`,
     owner2: `${cardLabel("owner2", "card2")} card spend`,
     ev: `${vehicleName()} M6 charges`,
+    ...(hasThirdCard() ? { owner1b: `${cardLabel("owner1", "card3")} card spend (card3)` } : {}),
   };
 }
 
@@ -219,7 +228,7 @@ export async function runSheetCli(args: string[]): Promise<number> {
     if (args[0] === "rename") {
       const [name, ...titleWords] = args.slice(1);
       const title = titleWords.join(" ").trim();
-      if (!name || !title || !["owner1", "owner2", "ev"].includes(name)) {
+      if (!name || !title || !["owner1", "owner2", "ev", "owner1b"].includes(name)) {
         return usage();
       }
       const result = await applySheetRename(name as SheetName, title);
@@ -238,6 +247,12 @@ export async function runSheetCli(args: string[]): Promise<number> {
         return usage();
       }
       await assertDriveFileNotTrashed(spreadsheetId, "spreadsheet");
+      if (name === "owner1b") {
+        await ensureSheetTabs(spreadsheetId, [
+          { name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] },
+          { name: RULES_TAB, rows: [["key", "value"], ["target", OWNER1B_TARGET_FALLBACK]] },
+        ]);
+      }
       rewriteSheetTomlKey({ table: SHEETS_TABLE, key, value: spreadsheetId });
       writeJson({ pinned: true, name, spreadsheet_id: spreadsheetId });
       return 0;

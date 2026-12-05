@@ -65,6 +65,31 @@ export async function renameSheetTab(spreadsheetId: string, from: string, to: st
 
 export type TabTemplate ={ name: string; headers: readonly string[] };
 
+/** Adds whichever of `tabs` a Sheet lacks and writes its starting rows; existing tabs are left alone. */
+export async function ensureSheetTabs(spreadsheetId: string, tabs: readonly { name: string; rows: string[][] }[]): Promise<void> {
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}`;
+  const send = async (url: string, init?: RequestInit) => {
+    const response = await fetchSheets(url, init);
+    const body = (await response.json()) as { sheets?: { properties: { title: string } }[]; error?: { message?: string } };
+    if (!response.ok) {
+      throw new Error(body.error?.message ?? "Sheets tab setup failed");
+    }
+    return body;
+  };
+  const post = (url: string, payload: unknown) =>
+    send(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+  const have = new Set((await send(`${base}?fields=sheets.properties(title)`)).sheets?.map((sheet) => sheet.properties.title));
+  const missing = tabs.filter((tab) => !have.has(tab.name));
+  if (missing.length === 0) {
+    return;
+  }
+  await post(`${base}:batchUpdate`, { requests: missing.map((tab) => ({ addSheet: { properties: { title: tab.name } } })) });
+  await post(`${base}/values:batchUpdate`, {
+    valueInputOption: "RAW",
+    data: missing.map((tab) => ({ range: `'${tab.name}'!A1`, values: tab.rows })),
+  });
+}
+
 export async function createSpreadsheet(title: string, tabs: readonly TabTemplate[] = []): Promise<string> {
   const response = await fetchSheets("https://sheets.googleapis.com/v4/spreadsheets", {
     method: "POST",

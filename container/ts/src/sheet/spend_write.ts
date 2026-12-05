@@ -1,4 +1,5 @@
 import {
+  OWNER1B_ID_BASE,
   OWNER2_ID_BASE,
   OWNER2_TX_HEADERS,
   OWNER1_TX_HEADERS,
@@ -8,10 +9,11 @@ import {
   parseMoney,
   spendCycle,
   spendDedupeKey,
+  type SpendCard,
 } from "./spend_cycle.js";
 import { appendNamed, namedRows, sheetValues, writeNamed } from "./sheets.js";
 import { listSpendRows, type SpendEntryJson, type SpendRow } from "./spend_rows.js";
-import { loadSheetsToml } from "./toml.js";
+import { loadSheetsToml, spendSheetId } from "./toml.js";
 import { recordChange, type WriteReceipt } from "../memory/change_log.js";
 import { findNearDuplicateSpend, type SpendNearDuplicate } from "./spend_dedupe.js";
 import { currentSourceRef } from "../source_ref.js";
@@ -47,12 +49,12 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-async function putOwner1(row: SpendRow, existing: SpendRow | undefined): Promise<SpendRow> {
-  const ids = loadSheetsToml();
+async function putOwner1(card: SpendCard, row: SpendRow, existing: SpendRow | undefined): Promise<SpendRow> {
+  const spreadsheetId = spendSheetId(card);
   const outgoing: Record<string, string | null> = {
     id: row.id,
     owner: "owner1",
-    card: "card1",
+    card: card.card,
     spent_on: row.spent_on,
     merchant: row.merchant,
     amount: row.amount,
@@ -61,11 +63,12 @@ async function putOwner1(row: SpendRow, existing: SpendRow | undefined): Promise
     source_ref: row.source_ref,
   };
   if (existing === undefined) {
-    outgoing.id = String(nextNumericId(await listSpendRows({ owner: "owner1", card: "card1" })));
-    await appendNamed(ids.owner1SpreadsheetId, TRANSACTIONS_TAB, OWNER1_TX_HEADERS, outgoing);
+    const next = nextNumericId(await listSpendRows(card));
+    outgoing.id = String(card.card === "card3" ? Math.max(next, OWNER1B_ID_BASE + 1) : next);
+    await appendNamed(spreadsheetId, TRANSACTIONS_TAB, OWNER1_TX_HEADERS, outgoing);
     return { ...row, id: outgoing.id };
   }
-  const values = namedRows(await sheetValues(ids.owner1SpreadsheetId, TRANSACTIONS_TAB));
+  const values = namedRows(await sheetValues(spreadsheetId, TRANSACTIONS_TAB));
   let sheetRow: number | undefined;
   for (const [index, raw] of values.entries()) {
     if (String(raw.id ?? "") === existing.id) {
@@ -77,7 +80,7 @@ async function putOwner1(row: SpendRow, existing: SpendRow | undefined): Promise
     throw new Error(`spend id not found: ${existing.id}`);
   }
   outgoing.id = existing.id;
-  await writeNamed(ids.owner1SpreadsheetId, TRANSACTIONS_TAB, OWNER1_TX_HEADERS, sheetRow, outgoing);
+  await writeNamed(spreadsheetId, TRANSACTIONS_TAB, OWNER1_TX_HEADERS, sheetRow, outgoing);
   return { ...row, id: existing.id };
 }
 
@@ -150,7 +153,7 @@ export async function upsertSpend(
     dedupe_key,
   };
   const persisted =
-    card.owner === "owner1" ? await putOwner1(pending, existing) : await putOwner2(pending, existing);
+    card.owner === "owner1" ? await putOwner1(card, pending, existing) : await putOwner2(pending, existing);
   const entry = entryJson(persisted);
   if (existing === undefined) {
     // History only: lets the Morning Update spend-gap nudge see backfills dated in past cycles.
@@ -175,7 +178,7 @@ export async function upsertSpend(
 
 export async function voidSpend(entryId: number): Promise<void> {
   const now = nowIso();
-  if (entryId >= OWNER2_ID_BASE) {
+  if (entryId >= OWNER2_ID_BASE && entryId < OWNER1B_ID_BASE) {
     const card = { owner: "owner2" as const, card: "card2" as const };
     const match = (await listSpendRows(card)).find((row) => Number(row.id) === entryId);
     if (match === undefined) {
@@ -198,12 +201,12 @@ export async function voidSpend(entryId: number): Promise<void> {
     });
     return;
   }
-  const ids = loadSheetsToml();
-  const sheet = await sheetValues(ids.owner1SpreadsheetId, TRANSACTIONS_TAB);
+  const spreadsheetId = spendSheetId({ owner: "owner1", card: entryId >= OWNER1B_ID_BASE ? "card3" : "card1" });
+  const sheet = await sheetValues(spreadsheetId, TRANSACTIONS_TAB);
   // Bug: without a voided_at header the stamp landed in an unnamed column and the list never saw it.
   if (!(sheet[0] ?? []).includes("voided_at")) {
     const header = [...OWNER1_TX_HEADERS, "voided_at"];
-    await writeNamed(ids.owner1SpreadsheetId, TRANSACTIONS_TAB, header, 1, Object.fromEntries(header.map((h) => [h, h])));
+    await writeNamed(spreadsheetId, TRANSACTIONS_TAB, header, 1, Object.fromEntries(header.map((h) => [h, h])));
   }
   const values = namedRows(sheet);
   for (const [index, raw] of values.entries()) {
@@ -219,7 +222,7 @@ export async function voidSpend(entryId: number): Promise<void> {
     }
     outgoing.voided_at = now;
     await writeNamed(
-      ids.owner1SpreadsheetId,
+      spreadsheetId,
       TRANSACTIONS_TAB,
       [...OWNER1_TX_HEADERS, "voided_at"],
       index + 2,

@@ -5,6 +5,8 @@ export type SheetsToml = {
   owner1SpreadsheetId: string;
   owner2SpreadsheetId: string;
   evSpreadsheetId: string;
+  /** owner1's third card; the card is off until this Sheet is pinned. */
+  owner1bSpreadsheetId?: string;
 };
 
 export function tomlFilePath(): string {
@@ -30,6 +32,7 @@ export function parseSheetsSection(text: string): SheetsToml | null {
   let owner1SpreadsheetId = "";
   let owner2SpreadsheetId = "";
   let evSpreadsheetId = "";
+  let owner1bSpreadsheetId = "";
   for (const raw of lines) {
     const line = raw.trim();
     if (line.startsWith("[") && line.endsWith("]")) {
@@ -49,6 +52,8 @@ export function parseSheetsSection(text: string): SheetsToml | null {
       owner1SpreadsheetId = value;
     } else if (key === "owner2_spreadsheet_id") {
       owner2SpreadsheetId = value;
+    } else if (key === "owner1b_spreadsheet_id") {
+      owner1bSpreadsheetId = value;
     } else if (key === "ev_spreadsheet_id") {
       evSpreadsheetId = value;
     }
@@ -57,7 +62,23 @@ export function parseSheetsSection(text: string): SheetsToml | null {
   if (!owner1SpreadsheetId || !owner2SpreadsheetId || !evSpreadsheetId) {
     return null;
   }
-  return { owner1SpreadsheetId, owner2SpreadsheetId, evSpreadsheetId };
+  return { owner1SpreadsheetId, owner2SpreadsheetId, evSpreadsheetId, ...(owner1bSpreadsheetId ? { owner1bSpreadsheetId } : {}) };
+}
+
+/** The Sheet backing a card; throws when the third card has no pinned Sheet. */
+export function spendSheetId(card: { owner: string; card: string }, ids = loadSheetsToml()): string {
+  if (card.card !== "card3") {
+    return card.owner === "owner1" ? ids.owner1SpreadsheetId : ids.owner2SpreadsheetId;
+  }
+  if (!ids.owner1bSpreadsheetId) {
+    throw new Error("missing owner1b_spreadsheet_id in melvbot.toml (sheet pin owner1b)");
+  }
+  return ids.owner1bSpreadsheetId;
+}
+
+/** True once the third card's Sheet is pinned; false on a missing or partial toml. */
+export function hasThirdCard(filePath = tomlFilePath()): boolean {
+  return existsSync(filePath) && Boolean(parseSheetsSection(readFileSync(filePath, "utf8"))?.owner1bSpreadsheetId);
 }
 
 export function parseNotesSection(text: string): Record<string, string> {

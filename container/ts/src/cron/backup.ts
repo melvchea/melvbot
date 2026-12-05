@@ -123,6 +123,7 @@ export async function collectExports(): Promise<{ files: BackupFile[]; failures:
     owner1: sheets.owner1SpreadsheetId,
     owner2: sheets.owner2SpreadsheetId,
     ev: sheets.evSpreadsheetId,
+    ...(sheets.owner1bSpreadsheetId ? { owner1b: sheets.owner1bSpreadsheetId } : {}),
   };
   for (const [name, id] of Object.entries(sheetIds)) {
     jobs.push({

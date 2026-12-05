@@ -19,7 +19,7 @@ function daysBetween(earlier: string, later: Date): number {
 
 export type HeadroomInput = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2";
+  card: "card1" | "card2" | "card3";
   total: number;
   target: number;
   limit: number | null;
@@ -76,7 +76,7 @@ export function evIntervalCondition(input: EvIntervalInput): string | null {
 
 export type SpendGapInput = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2";
+  card: "card1" | "card2" | "card3";
   lastSpendOn: string | null;
   cycleStart: string;
   now: Date;

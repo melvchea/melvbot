@@ -4,7 +4,7 @@ import {
   spendDedupeKey,
   type SpendCard,
 } from "./spend_cycle.js";
-import { loadSheetsToml } from "./toml.js";
+import { spendSheetId } from "./toml.js";
 import { namedRows, sheetValues } from "./sheets.js";
 
 export type SpendRow = {
@@ -40,14 +40,14 @@ function mapped(
   };
 }
 
-function mapOwner1(rows: Record<string, string | null>[]): SpendRow[] {
+function mapOwner1(rows: Record<string, string | null>[], card: SpendCard["card"]): SpendRow[] {
   return rows
     .filter((raw) => raw.spent_on && raw.amount != null)
     .map((raw) => {
       const merchant = raw.merchant ?? "";
       const amount = String(raw.amount);
       const spentOn = String(raw.spent_on);
-      return mapped("owner1", "card1", spentOn, merchant, amount, {
+      return mapped("owner1", card, spentOn, merchant, amount, {
         id: String(raw.id ?? ""),
         cycle_start: raw.cycle_start,
         cycle_end: raw.cycle_end,
@@ -87,9 +87,6 @@ export type SpendEntryJson = {
 };
 
 export async function listSpendRows(card: SpendCard): Promise<SpendRow[]> {
-  const ids = loadSheetsToml();
-  if (card.owner === "owner1") {
-    return mapOwner1(namedRows(await sheetValues(ids.owner1SpreadsheetId, TRANSACTIONS_TAB)));
-  }
-  return mapOwner2(namedRows(await sheetValues(ids.owner2SpreadsheetId, TRANSACTIONS_TAB)));
+  const rows = namedRows(await sheetValues(spendSheetId(card), TRANSACTIONS_TAB));
+  return card.owner === "owner1" ? mapOwner1(rows, card.card) : mapOwner2(rows);
 }

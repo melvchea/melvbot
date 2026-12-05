@@ -6,11 +6,11 @@ import { parseSheetsSection, tomlFilePath } from "./toml.js";
 import { displayNames, vehicleName } from "../profile.js";
 import { assembleLinkListLines, type LinkListMessage } from "../telegram/link_list.js";
 
-export type SheetName = "owner1" | "owner2" | "ev";
+export type SheetName = "owner1" | "owner2" | "ev" | "owner1b";
 
 function sheetDisplayNames(): Record<SheetName, string> {
   const names = displayNames();
-  return { owner1: names.owner1, owner2: names.owner2, ev: vehicleName() };
+  return { owner1: names.owner1, owner2: names.owner2, ev: vehicleName(), owner1b: `${names.owner1} ${names.card3}` };
 }
 
 const SHEET_LIST_RE =
@@ -38,13 +38,15 @@ function readSheetIds(): Partial<Record<SheetName, string>> {
     owner1: parsed.owner1SpreadsheetId || undefined,
     owner2: parsed.owner2SpreadsheetId || undefined,
     ev: parsed.evSpreadsheetId || undefined,
+    owner1b: parsed.owner1bSpreadsheetId,
   };
 }
 
 export async function sheetListReply(): Promise<LinkListMessage> {
   const ids = readSheetIds();
   const lines: Array<{ label: string; url?: string }> = [];
-  for (const sheet of ["owner1", "owner2", "ev"] as SheetName[]) {
+  const sheets: SheetName[] = ["owner1", "owner2", "ev", ...(ids.owner1b ? (["owner1b"] as const) : [])];
+  for (const sheet of sheets) {
     const spreadsheetId = ids[sheet];
     if (!spreadsheetId) {
       lines.push({ label: `${sheetDisplayNames()[sheet]} — not yet created` });

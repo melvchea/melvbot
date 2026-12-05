@@ -7,10 +7,12 @@ export const RULES_TAB = "Rules";
 
 export async function readSheetRules(): Promise<{ tab: string; values: string[][] }> {
   const ids = loadSheetsToml();
-  const [owner1Rows, owner2Rows, ev] = await Promise.all([
+  const third = ids.owner1bSpreadsheetId;
+  const [owner1Rows, owner2Rows, ev, thirdRows] = await Promise.all([
     sheetValues(ids.owner1SpreadsheetId, RULES_TAB),
     sheetValues(ids.owner2SpreadsheetId, RULES_TAB),
     sheetValues(ids.evSpreadsheetId, RULES_TAB),
+    third ? sheetValues(third, RULES_TAB) : [],
   ]);
   const values: string[][] = [
     [cardLabel("owner1", "card1")],
@@ -19,6 +21,7 @@ export async function readSheetRules(): Promise<{ tab: string; values: string[][
     [cardLabel("owner2", "card2")],
     ...owner2Rows,
     [],
+    ...(third ? [[`${cardLabel("owner1", "card3")} (sheet owner1b, card3)`], ...thirdRows, []] : []),
     [`${vehicleName()} M6 Charging`],
     ...ev,
   ];

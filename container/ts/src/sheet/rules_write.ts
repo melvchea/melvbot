@@ -1,11 +1,11 @@
 import { displayNames } from "../profile.js";
 import type { WriteReceipt } from "../memory/change_log.js";
 import { namedRows, sheetValues, writeNamed, appendNamed } from "./sheets.js";
-import { loadSheetsToml } from "./toml.js";
+import { loadSheetsToml, spendSheetId } from "./toml.js";
 import { RULES_TAB } from "./rules.js";
 import { RULES_MONEY_RE } from "./rules_policy.js";
 
-export type SheetKey = "owner1" | "owner2" | "ev";
+export type SheetKey = "owner1" | "owner2" | "ev" | "owner1b";
 
 export const RULE_KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 export const RULE_VALUE_MAX_CHARS = 300;
@@ -15,12 +15,16 @@ const HEADER_KEY = "key";
 
 const MONEY_KEYS: Record<SheetKey, readonly string[]> = {
   owner1: ["target"],
+  owner1b: ["target"],
   owner2: ["target", "limit"],
   ev: [],
 };
 
 function spreadsheetIdFor(sheet: SheetKey): string {
   const ids = loadSheetsToml();
+  if (sheet === "owner1b") {
+    return spendSheetId({ owner: "owner1", card: "card3" }, ids);
+  }
   if (sheet === "owner1") {
     return ids.owner1SpreadsheetId;
   }

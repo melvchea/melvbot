@@ -7,6 +7,9 @@ export const OWNER1_CARD1_TARGET_FALLBACK = "625.00";
 export const OWNER2_CARD2_TARGET_FALLBACK = "800.00";
 export const OWNER2_CARD2_LIMIT_FALLBACK = "1333.00";
 export const OWNER2_ID_BASE = 1_000_000;
+export const OWNER1B_TARGET_FALLBACK = "500.00";
+/** Third-card rows use ids above this, so `spend void <id>` finds their Sheet. */
+export const OWNER1B_ID_BASE = 2_000_000;
 export const TRANSACTIONS_TAB = "Transactions";
 export const OWNER1_TX_HEADERS = [
   "id",
@@ -28,15 +31,20 @@ export const OWNER2_TX_HEADERS = [
   "amount",
 ] as const;
 
-export type SpendCard = { owner: "owner1" | "owner2"; card: "card1" | "card2" };
+export type SpendCard = { owner: "owner1" | "owner2"; card: "card1" | "card2" | "card3" };
+
+const SPEND_CARDS: readonly SpendCard[] = [
+  { owner: "owner1", card: "card1" },
+  { owner: "owner2", card: "card2" },
+  { owner: "owner1", card: "card3" },
+];
 
 /** Accepts ids, profile display names or the full label, since prompts render display names. */
 export function normalizeSpendCard(owner: string, card: string): SpendCard {
   const names = displayNames();
   const ownerKey = owner.trim().toLowerCase();
   const cardKey = card.trim().toLowerCase();
-  for (const id of ["owner1", "owner2"] as const) {
-    const cardId = id === "owner1" ? "card1" : "card2";
+  for (const { owner: id, card: cardId } of SPEND_CARDS) {
     const ownerOk = ownerKey === id || ownerKey === names[id].toLowerCase();
     const cardOk = [cardId, names[cardId], cardLabel(id, cardId)].some((k) => k.toLowerCase() === cardKey);
     if (ownerOk && cardOk) {

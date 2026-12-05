@@ -19,6 +19,7 @@ idle_reset_hours = 6
 owner1_spreadsheet_id = "..."
 owner2_spreadsheet_id = "..."
 ev_spreadsheet_id = "..."
+owner1b_spreadsheet_id = "..."  # optional third card; `sheet pin owner1b` adds its tabs
 
 [notes]
 "slug" = "<Google Doc id>"

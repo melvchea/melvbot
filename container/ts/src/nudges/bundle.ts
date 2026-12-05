@@ -14,9 +14,14 @@ import type { NudgesToml } from "./toml.js";
 export type NudgeButton = { key: string; period: string; label: "Done" | "Snooze" | "Re-check" | "Review" | "Reviewed" };
 export type BundleBlock = { text: string; buttons: NudgeButton[] };
 
+/** Nudge state key: the third card must not share owner1's Done/Snooze. */
+function cardKey(card: { owner: string; card: string }): string {
+  return card.card === "card3" ? "owner1b" : card.owner;
+}
+
 export type HeadsUpCardInput = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2";
+  card: "card1" | "card2" | "card3";
   total: number;
   target: number;
   limit: number | null;
@@ -87,7 +92,7 @@ export function buildHeadsUpBlock(input: HeadsUpInput): BundleBlock | null {
 
   if (input.toml.headroom) {
     for (const card of input.cards) {
-      const key = `headroom:${card.owner.toLowerCase()}`;
+      const key = `headroom:${cardKey(card)}`;
       const period = card.cycleStart;
       if (!shouldShowNudge(key, period, input.now, input.dbPath)) {
         continue;
@@ -116,7 +121,7 @@ export function buildHeadsUpBlock(input: HeadsUpInput): BundleBlock | null {
 
   if (input.toml.spendGap) {
     for (const card of input.cards) {
-      const key = `spend_gap:${card.owner.toLowerCase()}`;
+      const key = `spend_gap:${cardKey(card)}`;
       const period = isoWeek(input.now);
       if (!shouldShowNudge(key, period, input.now, input.dbPath)) {
         continue;
@@ -178,7 +183,7 @@ export type AutoHistoryCount = { slug: string; count: number };
 
 export type CycleSpendTotal = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2";
+  card: "card1" | "card2" | "card3";
   total: number;
   target: number;
   cycleEnd: string;

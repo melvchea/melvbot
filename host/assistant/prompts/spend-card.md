@@ -6,7 +6,7 @@ always: false
 
 # Credit card spend
 
-This turn: run `melvbot sheet rules`, then `melvbot sheet spend add|list|void`. Run the commands yourself and never tell the user to run CLI commands. Owner is `{{owner1}}` or `{{owner2}}`; card is `{{card1}}` or `{{card2}}`. This is the complete syntax, so do not probe with `--help` or guess flag names:
+This turn: run `melvbot sheet rules`, then `melvbot sheet spend add|list|void`. If `sheet rules` shows a `(sheet owner1b, card3)` section, {{owner1}} has a third card: use `--owner {{owner1}} --card card3` (cycle 27th to 26th; its rules sheet is `owner1b`). Run the commands yourself and never tell the user to run CLI commands. Owner is `{{owner1}}` or `{{owner2}}`; card is `{{card1}}` or `{{card2}}`. This is the complete syntax, so do not probe with `--help` or guess flag names:
 
 - `melvbot sheet spend add --owner <owner> --card <card> <YYYY-MM-DD> <merchant> <amount>`: date, merchant, amount are positional, in that order, after the two flags. Equivalent flag form: `--spent-on <YYYY-MM-DD> --merchant <merchant> --amount <amount>` (`--date` also works); never mix up the order.
 - `melvbot sheet spend list --owner <owner> --card <card> [YYYY-MM-DD]`: both flags required; date optional, defaults to today.
