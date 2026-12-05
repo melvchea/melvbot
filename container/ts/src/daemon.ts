@@ -18,7 +18,7 @@ import { handleProseCallback } from "./telegram/prose_callback_handler.js";
 import { recordInterceptExchange } from "./telegram/intercept_context.js";
 import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
-import { CHECK_WEB_PREFIX, handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote, unpinExpiredNotes } from "./telegram/note_session.js";
+import { CHECK_WEB_PREFIX, handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
 import { shouldSendVoice, synthesizeMinimaxVoice } from "./media/tts.js";
@@ -983,7 +983,7 @@ export async function handleCallback(
   const data = update.data ?? "";
   const tapChatId = update.message?.chat.id;
   if (data === UNLOAD_NOTE_DATA && tapChatId !== undefined) {
-    await api.answerCallback(update.id, await unloadNote(api, tapChatId));
+    await api.answerCallback(update.id, unloadNote(`telegram:${tapChatId}`));
     return;
   }
   if (data.startsWith(CHECK_WEB_PREFIX) && tapChatId !== undefined) {
@@ -1068,8 +1068,6 @@ export async function pollLoop(api: TelegramApi): Promise<void> {
   startReminderTicker(api);
   let offset = nextGetUpdatesOffset();
   for (;;) {
-    // Long polls return at least every 50 s, so an idle loaded note's banner comes down without its own timer.
-    await unpinExpiredNotes(api).catch((error) => console.error("unpin sweep failed", error));
     let updates: TelegramUpdate[];
     try {
       updates = await api.getUpdates(offset, 50);

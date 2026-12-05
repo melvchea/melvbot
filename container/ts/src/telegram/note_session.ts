@@ -1,7 +1,7 @@
 import { createConfirmation, type PendingConfirmation } from "../assistant/confirm.js";
 import { offerDismissedRecently } from "../assistant/conversation_store.js";
 import { webPrefix } from "../assistant/web_prefix.js";
-import { setLoadedNote, takeExpiredNotes, takeLoadedNote, type LoadedNote } from "../assistant/loaded_note.js";
+import { setLoadedNote, takeLoadedNote } from "../assistant/loaded_note.js";
 import { hashOfferSavePayload } from "../assistant/tools.js";
 import { PROCEDURE_NOTE_SLUGS } from "../note/note_schema.js";
 import { getNote, NO_HISTORY_WRITE_SLUGS } from "../note/notes.js";
@@ -18,26 +18,9 @@ const UNLOAD_RE = /^\s*unload(?:\s+note)?\s*[.!]*\s*$/i;
 
 export type NoteSessionDeps = { noteSlugs?: () => string[]; getNote?: typeof getNote };
 
-async function unpin(api: TelegramApi, chatId: number, note: LoadedNote): Promise<void> {
-  if (note.pinMessageId !== null) {
-    // Best-effort: a deleted banner or missing pin right must not block the message.
-    await api.unpinChatMessage(chatId, note.pinMessageId).catch((error) => console.error("unpin failed", error));
-  }
-}
-
-export async function unloadNote(api: TelegramApi, chatId: number): Promise<string> {
-  const note = takeLoadedNote(`telegram:${chatId}`);
-  if (!note) {
-    return "No note is loaded.";
-  }
-  await unpin(api, chatId, note);
-  return `Unloaded ${note.slug}.`;
-}
-
-export async function unpinExpiredNotes(api: TelegramApi): Promise<void> {
-  for (const note of takeExpiredNotes()) {
-    await unpin(api, Number(note.chatKey.replace("telegram:", "")), note);
-  }
+export function unloadNote(chatKey: string): string {
+  const slug = takeLoadedNote(chatKey);
+  return slug ? `Unloaded ${slug}.` : "No note is loaded.";
 }
 
 /**
@@ -46,7 +29,7 @@ export async function unpinExpiredNotes(api: TelegramApi): Promise<void> {
  */
 export async function handleNoteDirective(api: TelegramApi, chatId: number, text: string, deps: NoteSessionDeps = {}): Promise<string | null> {
   if (UNLOAD_RE.test(text)) {
-    await api.sendMessage(chatId, await unloadNote(api, chatId));
+    await api.sendMessage(chatId, unloadNote(`telegram:${chatId}`));
     return null;
   }
   const match = LOAD_RE.exec(text);
@@ -70,21 +53,12 @@ export async function handleNoteDirective(api: TelegramApi, chatId: number, text
     await api.sendMessage(chatId, `Could not load ${slug}.`);
     return null;
   }
-  const chatKey = `telegram:${chatId}`;
-  const previous = takeLoadedNote(chatKey);
-  if (previous) {
-    await unpin(api, chatId, previous);
-  }
-  const sent = (await api.sendMessage(
+  await api.sendMessage(
     chatId,
     `📌 Loaded ${slug} (updated ${note.updated_at.slice(0, 10)}). Unload ends it; so do 15 idle minutes.\n${note.url}`,
     { reply_markup: { inline_keyboard: [[{ text: "Unload", callback_data: UNLOAD_NOTE_DATA }]] } },
-  )) as { message_id?: number } | null;
-  const messageId = sent?.message_id ?? null;
-  setLoadedNote(chatKey, slug, messageId);
-  if (messageId !== null) {
-    await api.pinChatMessage(chatId, messageId).catch((error) => console.error("pin failed", error));
-  }
+  );
+  setLoadedNote(`telegram:${chatId}`, slug);
   return match[3].trim() || null;
 }
 
@@ -139,7 +113,7 @@ export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text
  */
 export function noteFooter(input: FooterInput): NoteFooter | null {
   const { chatKey, noteSlug, usedWeb } = input;
-  // A loaded note already has its pinned banner: only the web mark and Save offer remain.
+  // A loaded note already has its banner: only the web mark and Save offer remain.
   const label = noteSlug && !input.noteLoaded ? `📎 ${noteSlug}` : "";
   const plain = label ? { text: label } : null;
   if (!noteSlug) {

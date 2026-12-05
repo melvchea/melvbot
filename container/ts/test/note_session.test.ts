@@ -5,30 +5,25 @@ import { tempDbPath } from "./helpers/temp.js";
 
 process.env.MELVBOT_ASSISTANT_CONVERSATION_DB = tempDbPath();
 
-import { LOADED_NOTE_IDLE_MS, setLoadedNote, takeExpiredNotes, useLoadedNote } from "../src/assistant/loaded_note.js";
+import { LOADED_NOTE_IDLE_MS, setLoadedNote, takeLoadedNote, useLoadedNote } from "../src/assistant/loaded_note.js";
 import { clearAllConfirmations, latestPendingConfirmationCode } from "../src/assistant/confirm.js";
 import { webPrefix } from "../src/assistant/web_prefix.js";
 import type { TelegramApi } from "../src/telegram/api.js";
 import { bareWebPrompt, handleNoteDirective, noteFooter, rememberQuestion } from "../src/telegram/note_session.js";
 
-test("load with a question pins the note and hands the question on; unknown slug in 'x note' form goes to Claude", async () => {
-  const calls: string[] = [];
-  const api = {
-    sendMessage: async () => ({ message_id: 5 }),
-    pinChatMessage: async (_chat: number, id: number) => void calls.push(`pin ${id}`),
-  } as unknown as TelegramApi;
+test("load with a question loads the note without pinning and hands the question on; unknown slug in 'x note' form goes to Claude", async () => {
+  const api = { sendMessage: async () => ({ message_id: 5 }) } as unknown as TelegramApi;
   const deps = { noteSlugs: () => ["bank-save"], getNote: (async () => ({ updated_at: "2026-12-05T00:00:00Z", url: "u" })) as never };
   assert.equal(await handleNoteDirective(api, 42, "load note bank-save. which card?", deps), "which card?");
-  assert.deepEqual(calls, ["pin 5"]);
   assert.equal(useLoadedNote("telegram:42"), "bank-save");
   assert.equal(await handleNoteDirective(api, 42, "load the note", deps), "load the note");
 });
 
-test("an idle loaded note stops applying and is returned once for unpinning", () => {
-  setLoadedNote("telegram:7", "tv-buy", 3, 1000);
+test("an idle loaded note stops applying and does not report as unloaded", () => {
+  setLoadedNote("telegram:7", "tv-buy", 1000);
   const later = 1000 + LOADED_NOTE_IDLE_MS;
   assert.equal(useLoadedNote("telegram:7", later), null);
-  assert.deepEqual(takeExpiredNotes(later), [{ chatKey: "telegram:7", slug: "tv-buy", pinMessageId: 3 }]);
+  assert.equal(takeLoadedNote("telegram:7", later), null);
 });
 
 test("web answer stages a Save offer without writing; no offer for house-rules or after a write", () => {

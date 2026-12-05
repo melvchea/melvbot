@@ -181,14 +181,6 @@ export class TelegramApi {
     });
   }
 
-  async pinChatMessage(chatId: number, messageId: number): Promise<unknown> {
-    return this.call("pinChatMessage", { chat_id: chatId, message_id: messageId, disable_notification: true });
-  }
-
-  async unpinChatMessage(chatId: number, messageId: number): Promise<unknown> {
-    return this.call("unpinChatMessage", { chat_id: chatId, message_id: messageId });
-  }
-
   async answerCallback(id: string, text?: string): Promise<unknown> {
     return this.call("answerCallbackQuery", {
       callback_query_id: id,
