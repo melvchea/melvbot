@@ -11,6 +11,7 @@ Set in `/etc/melvbot/melvbot.env` (root-only) and injected by Docker Compose.
 | `KAGI_SESSION_LINK` | Kagi session link (`https://kagi.com/search?token=...`, from Kagi settings). First web search provider; unset skips Kagi. Melvbot exchanges it for a `kagi_session` cookie and reads `/html/search`; three failed or empty searches in a row skip Kagi for 15 min. |
 | `FIRECRAWL_API_KEY` | Firecrawl key: last web search provider (after Kagi and Brave), and the first page-read step (`/v2/scrape`). |
 | `BRIGHTDATA_API_KEY` | Bright Data Web Unlocker key: second page-read step after Firecrawl (HTML run through the in-process extractor). Unset skips it. |
+| `GOOGLE_MAPS_API_KEY` | Google Maps Grounding Lite key for `maps_search` and `maps_route`. Unset: both report that Maps is not set up. |
 | `BRIGHTDATA_ZONE` | Bright Data Web Unlocker zone name sent with each `/request` call. |
 | `SEARCH_PROVIDERS` | Comma list in order from `kagi`, `brave`, `firecrawl` (default `kagi,brave`; add `firecrawl` only to use it for search). |
 | `BRAVE_SEARCH_API_KEY` | Brave Search key, second web search provider (after Kagi). Unset skips Brave. |

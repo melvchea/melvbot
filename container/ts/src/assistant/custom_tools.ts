@@ -21,6 +21,7 @@ import {
 } from "../note/notes.js";
 import { isDestructiveShrink } from "../note/notes_google.js";
 import { parseSheetCreateArgs, sheetCreateSummary } from "../sheet/create.js";
+import { mapsRoute, mapsSearch, type TravelMode } from "./providers/maps.js";
 import { previewEvAdd, previewSpendAdd } from "./soft_confirm.js";
 import { loadNudgesToml } from "../nudges/toml.js";
 import { loadPromptCatalog, promptsDir, readRule } from "./prompt_files.js";
@@ -454,6 +455,14 @@ async function runWebSearch(args: ToolArgs, state: McpTurnState): Promise<ToolRe
   });
 }
 
+async function runMaps(state: McpTurnState, run: () => Promise<string>): Promise<ToolResult> {
+  return guarded(async () => {
+    const text = await run();
+    state.untrustedContentSeen = true;
+    return text;
+  });
+}
+
 async function runWebSearchRead(args: ToolArgs, state: McpTurnState): Promise<ToolResult> {
   const queries = searchQueries(args);
   if (queries.length === 0) {
@@ -542,7 +551,7 @@ async function runGenerateVideo(args: ToolArgs, state: McpTurnState): Promise<To
 
 export const MCP_SERVER_NAME = "melvbot";
 /** SDK tool names are `mcp__<server>__<tool>`; this is the allowlist handed to the agent. */
-export const MCP_TOOL_NAMES = ["melvbot_cli", "read_rule", "web_search", "web_search_read", "web_fetch", "offer_save", "generate_video"].map(
+export const MCP_TOOL_NAMES = ["melvbot_cli", "read_rule", "web_search", "web_search_read", "web_fetch", "offer_save", "generate_video", "maps_search", "maps_route"].map(
   (name) => `mcp__${MCP_SERVER_NAME}__${name}`,
 );
 
@@ -632,6 +641,20 @@ export function buildMelvbotMcpServer(stateOrGetter: McpTurnState | (() => McpTu
           "Paywalled/bot-hostile sites (investing.com, bloomberg.com, wsj.com, ft.com, barrons.com, seekingalpha.com) are refused and failures or timeouts are listed: use another result instead of retrying the same URL.",
         { url: z.string().optional(), urls: z.array(z.string()).max(3).optional() },
         webTimed(runWebFetch),
+      ),
+      tool(
+        "maps_search",
+        "Find places with Google Maps (food, shops, services, addresses). Put the area in the query. Include each place's Google Maps link in the reply.",
+        { query: z.string() },
+        webTimed((args: { query: string }, state) => runMaps(state, () => mapsSearch(args.query))),
+      ),
+      tool(
+        "maps_route",
+        "Distance and travel time between two addresses or places (Google Maps). Include the source link in the reply.",
+        { origin: z.string(), destination: z.string(), mode: z.enum(["DRIVE", "WALK", "TRANSIT", "BICYCLE"]).optional() },
+        webTimed((args: { origin: string; destination: string; mode?: TravelMode }, state) =>
+          runMaps(state, () => mapsRoute(args.origin, args.destination, args.mode)),
+        ),
       ),
       tool(
         "generate_video",

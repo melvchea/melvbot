@@ -24,6 +24,8 @@ FIRECRAWL_API_KEY=
 # Bright Data Web Unlocker fetch fallback (second fetch step)
 BRIGHTDATA_API_KEY=
 BRIGHTDATA_ZONE=
+# Google Maps Grounding Lite (maps_search, maps_route)
+GOOGLE_MAPS_API_KEY=
 # Telegram spoken replies (Google Cloud TTS)
 GOOGLE_CLOUD_TTS_API_KEY=
 MELVBOT_CONFIG_DIR=/var/lib/melvbot/config
