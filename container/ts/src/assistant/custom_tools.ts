@@ -377,7 +377,7 @@ export async function runMelvbotCliInner(args: ToolArgs, state: McpTurnState): P
       assertConfirmableInSource(action, state.source === "telegram" ? "telegram" : "cron");
       const request = parseSheetCreateArgs(argv.slice(2));
       if (!request) {
-        throw new Error("usage: sheet create <title...> [--note <slug>] [--tab <name>:<col1>,<col2>,...]");
+        throw new Error("usage: sheet create <title...> [--note <slug>] [--tab <name>:<col1>,<col2>,...] [--pin <owner1b|owner1c>]");
       }
       if (state.untrustedContentSeen) {
         assertWriteAllowedAfterUntrusted(action, state.userMessageThisTurn);

@@ -15,7 +15,7 @@ import { SHEET_CREATE_USAGE, createFreeFormSheet, parseSheetCreateArgs } from ".
 import { deleteSheetRule, setSheetRule, type SheetKey } from "./rules_write.js";
 
 const SHEET_USAGE =
-  "usage: melvbot sheet rules [set|delete] | spend add|list|void | ev add|list|void | pin | rename <owner1|owner2|ev> <new title...> | create <title...> [--note <slug>] [--tab <name>:<cols>]\n";
+  "usage: melvbot sheet rules [set|delete] | spend add|list|void | ev add|list|void | pin | rename <owner1|owner2|ev> <new title...> | create <title...> [--note <slug>] [--tab <name>:<cols>] [--pin <owner1b|owner1c>]\n";
 const RULES_SET_USAGE =
   "usage: melvbot sheet rules set <owner1|owner2|ev> <key> <value>  (one key, one short value)\n";
 const SPEND_LIST_USAGE =
@@ -59,6 +59,20 @@ export function sheetDescriptions(): Record<string, string> {
     ...(hasThirdCard() ? { owner1b: `${cardLabel("owner1", "card3")} card spend (card3)` } : {}),
     ...(hasFourthCard() ? { owner1c: `${cardLabel("owner1", "card4")} card spend (card4)` } : {}),
   };
+}
+
+async function pinSheet(name: string, key: string, spreadsheetId: string): Promise<void> {
+  await assertDriveFileNotTrashed(spreadsheetId, "spreadsheet");
+  if (name === "owner1b") {
+    await ensureSheetTabs(spreadsheetId, [
+      { name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] },
+      { name: RULES_TAB, rows: [["key", "value"], ["target", OWNER1B_TARGET_FALLBACK]] },
+    ]);
+  }
+  if (name === "owner1c") {
+    await ensureSheetTabs(spreadsheetId, [{ name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] }]);
+  }
+  rewriteSheetTomlKey({ table: SHEETS_TABLE, key, value: spreadsheetId });
 }
 
 function todayIso(): string {
@@ -224,7 +238,17 @@ export async function runSheetCli(args: string[]): Promise<number> {
       if (!request) {
         return usage(SHEET_CREATE_USAGE);
       }
-      writeJson(await createFreeFormSheet(request));
+      const created = await createFreeFormSheet(request);
+      if (!request.pin) {
+        writeJson(created);
+        return 0;
+      }
+      try {
+        await pinSheet(request.pin, SHEET_PIN_KEYS[request.pin]!, created.spreadsheetId);
+      } catch (error) {
+        throw new Error(`Sheet created but not pinned (${created.url}): ${error instanceof Error ? error.message : String(error)}`);
+      }
+      writeJson({ pinned: true, name: request.pin, spreadsheet_id: created.spreadsheetId });
       return 0;
     }
     if (args[0] === "rename") {
@@ -248,17 +272,7 @@ export async function runSheetCli(args: string[]): Promise<number> {
       if (!name || !spreadsheetId || !key) {
         return usage();
       }
-      await assertDriveFileNotTrashed(spreadsheetId, "spreadsheet");
-      if (name === "owner1b") {
-        await ensureSheetTabs(spreadsheetId, [
-          { name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] },
-          { name: RULES_TAB, rows: [["key", "value"], ["target", OWNER1B_TARGET_FALLBACK]] },
-        ]);
-      }
-      if (name === "owner1c") {
-        await ensureSheetTabs(spreadsheetId, [{ name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] }]);
-      }
-      rewriteSheetTomlKey({ table: SHEETS_TABLE, key, value: spreadsheetId });
+      await pinSheet(name, key, spreadsheetId);
       writeJson({ pinned: true, name, spreadsheet_id: spreadsheetId });
       return 0;
     }

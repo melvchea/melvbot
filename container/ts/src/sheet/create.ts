@@ -1,11 +1,12 @@
 import { extractSection } from "../assistant/confirm.js";
 import { getNote, replaceNoteSection, replaceNoteText } from "../note/notes.js";
+import { sheetLabel } from "./sheet_prose.js";
 import { createSpreadsheet, type TabTemplate } from "./sheets.js";
 
 export const SHEET_CREATE_USAGE =
-  "usage: melvbot sheet create <title...> [--note <slug>] [--tab <name>:<col1>,<col2>,...]  (--tab repeatable)\n";
+  "usage: melvbot sheet create <title...> [--note <slug>] [--tab <name>:<col1>,<col2>,...] | <title...> --pin <owner1b|owner1c>  (--tab repeatable)\n";
 
-export type SheetCreateRequest = { title: string; tabs: TabTemplate[]; noteSlug?: string };
+export type SheetCreateRequest = { title: string; tabs: TabTemplate[]; noteSlug?: string; pin?: "owner1b" | "owner1c" };
 export type SheetCreateResult = {
   title: string;
   url: string;
@@ -22,13 +23,14 @@ export type SheetCreateDeps = {
 
 const REAL_DEPS: SheetCreateDeps = { createSpreadsheet, getNote, replaceNoteText, replaceNoteSection };
 
-const OPTION_NAMES = new Set(["--note", "--tab"]);
+const OPTION_NAMES = new Set(["--note", "--tab", "--pin"]);
 
 /** Parses `sheet create` args (after "create"); null when the title is missing or a tab is malformed. */
 export function parseSheetCreateArgs(args: readonly string[]): SheetCreateRequest | null {
   const titleWords: string[] = [];
   const tabs: TabTemplate[] = [];
   let noteSlug: string | undefined;
+  let pin: SheetCreateRequest["pin"];
   for (let index = 0; index < args.length; index += 1) {
     const part = args[index];
     if (!OPTION_NAMES.has(part)) {
@@ -39,6 +41,13 @@ export function parseSheetCreateArgs(args: readonly string[]): SheetCreateReques
     index += 1;
     if (value === undefined) {
       return null;
+    }
+    if (part === "--pin") {
+      if (value !== "owner1b" && value !== "owner1c") {
+        return null;
+      }
+      pin = value;
+      continue;
     }
     if (part === "--note") {
       noteSlug = value.trim();
@@ -53,14 +62,18 @@ export function parseSheetCreateArgs(args: readonly string[]): SheetCreateReques
     tabs.push({ name, headers });
   }
   const title = titleWords.join(" ").trim();
-  if (!title || noteSlug === "") {
+  // A pinned card Sheet gets its own tabs, and its receipt has no room for a Note result.
+  if (!title || noteSlug === "" || (pin && (noteSlug || tabs.length > 0))) {
     return null;
   }
-  return { title, tabs, noteSlug };
+  return { title, tabs, noteSlug, pin };
 }
 
 /** Confirm preview text: title, tabs and target note. */
 export function sheetCreateSummary(request: SheetCreateRequest): string {
+  if (request.pin) {
+    return `Confirm: create Sheet "${request.title}" and pin it as ${sheetLabel(request.pin)} (replaces any pinned one)?`;
+  }
   const tabs = request.tabs.length > 0 ? request.tabs.map((tab) => `${tab.name} (${tab.headers.join(", ")})`).join("; ") : "default tab";
   return `Confirm: create Sheet "${request.title}"\nTabs: ${tabs}\nLink in Note: ${request.noteSlug ?? "none"}?`;
 }

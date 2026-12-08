@@ -43,3 +43,10 @@ test("a Note write failure still returns the Sheet URL with note.error", async (
   assert.equal(result.note?.linked, false);
   assert.match(result.note?.error ?? "", /revision mismatch/);
 });
+
+test("--pin takes only a card slot and no --tab or --note", () => {
+  assert.equal(parseSheetCreateArgs(["Card", "spend", "--pin", "owner1c"])?.pin, "owner1c");
+  for (const extra of [["--pin", "owner1"], ["--pin", "owner1c", "--note", "x"], ["--pin", "owner1c", "--tab", "A:b"]]) {
+    assert.equal(parseSheetCreateArgs(["Card", ...extra]), null);
+  }
+});

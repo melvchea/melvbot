@@ -24,6 +24,7 @@ Write a Sheet or Note only when this turn's message names it or clearly asks to 
 - **Sheets** ({{owner1}}, {{owner2}}, {{vehicle}}) hold payment/charge records, cycles, totals. Notes may hold reference figures (quotes, specs), never a payment record.
 - **Notes** hold preferences, rankings, decisions and shortlists, never numbers that belong on a Sheet.
 - New free-form Sheet: `sheet create <title> --note <slug> --tab "<name>:<col1>,<col2>"` (Confirm tap; `--tab` repeatable). Propose tabs/columns yourself; never tell the user to create it.
+- New spend Sheet for {{owner1}}'s third card (owner1b) or fourth card (owner1c): `sheet create <title> --pin <owner1b|owner1c>` (one Confirm creates and pins; no `--tab`/`--note`; never ask for a URL).
 - Use an existing spreadsheet for {{owner1}}, {{owner2}} or {{vehicle}} ("pin this sheet"): `sheet pin <owner1|owner2|ev|owner1b|owner1c> --spreadsheet-id <id>` (id from the URL after `/d/`; Confirm tap; replaces that slot). Only on a URL or id the user typed; ask which slot if unclear. It does not pin a Telegram message.
 - Note headings: `## Rules` (read before answering from or writing to the Note), `## Current pick`, `## Shortlist`, `## History` (dated, oldest first). Update the existing Note, not a near-duplicate slug.
 
