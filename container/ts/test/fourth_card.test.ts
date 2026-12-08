@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { friendlyCliOutput } from "../src/telegram/receipt_text.js";
 import { spendCycle } from "../src/sheet/spend_cycle.js";
 import { parseSpendAddDirective } from "../src/sheet/spend_prose.js";
 import { spendTelegramTotals } from "../src/sheet/spend_telegram.js";
@@ -21,4 +22,9 @@ test("fourth card: named in a store line, not swallowed into the merchant", () =
 test("fourth card: calendar month cycle and totals without a target", () => {
   assert.deepEqual(spendCycle(card, "2026-12-28"), { cycleStart: "2026-12-01", cycleEnd: "2026-12-31" });
   assert.equal(spendTelegramTotals(59.46, 0, null), "Spent $59.46");
+});
+
+test("fourth card: a pin result reads as a sentence, not JSON", () => {
+  const out = friendlyCliOutput(JSON.stringify({ pinned: true, name: "owner1c", spreadsheet_id: "abc" }));
+  assert.equal(out, "Connected Alice CardFour Sheet\nhttps://docs.google.com/spreadsheets/d/abc/edit");
 });

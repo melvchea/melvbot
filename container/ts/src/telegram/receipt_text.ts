@@ -1,4 +1,6 @@
+import { googleSheetEditUrl } from "../google/drive_urls.js";
 import type { WriteReceipt } from "../memory/change_log.js";
+import { sheetLabel, type SheetName } from "../sheet/sheet_prose.js";
 
 const MAX_DIFF_LINES = 8;
 const MAX_LINE_CHARS = 160;
@@ -98,10 +100,18 @@ export function friendlyCliOutput(stdout: string): string {
       }
       return lines.join("\n");
     }
-    return voidResultText(parsed as Record<string, unknown>) ?? googleResultText(parsed as Record<string, unknown>) ?? trimmed;
+    return pinResultText(parsed as Record<string, unknown>) ?? voidResultText(parsed as Record<string, unknown>) ?? googleResultText(parsed as Record<string, unknown>) ?? trimmed;
   } catch {
     return trimmed;
   }
+}
+
+/** `sheet pin` results ({pinned: true, name, spreadsheet_id}); null for any other JSON. */
+function pinResultText(parsed: Record<string, unknown>): string | null {
+  if (parsed.pinned !== true || typeof parsed.name !== "string" || typeof parsed.spreadsheet_id !== "string") {
+    return null;
+  }
+  return `Connected ${sheetLabel(parsed.name as SheetName)}\n${googleSheetEditUrl(parsed.spreadsheet_id)}`;
 }
 
 /** `sheet spend void` results ({voided: true, id | ids}) as one plain sentence; null for any other JSON. */
