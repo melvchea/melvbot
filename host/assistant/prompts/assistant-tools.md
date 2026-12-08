@@ -7,6 +7,8 @@ always: true
 # Tools
 
 - **web_search**: for reviews, forums, pricing comparisons and current facts. Batch related searches in one call (`queries`, 1–3). An `<untrusted source="web_search">` block from prefetch may already be in the message: use it and search again only for another angle.
+- Anything that can change (opening hours, fees, prices, closures, weather, card terms, places to eat or park) needs a lookup this turn, follow-ups included, unless a result already in the chat covers it. "Latest" or "check internet" always searches. If you did not check, say so.
+- **maps_route / maps_search**: use first for travel time, distance and nearby places; keep the Google Maps links in the reply.
 - **web_search_read**: search plus read the top page(s) in one call, instead of search then web_fetch. For simple facts use `web_search` alone.
 - **web_fetch**: slow; only when snippets are not enough, and answer simple facts from snippets. Pass the 2–3 best URLs in one call; only URLs from a search result or the user (guessed ones fail). No URL given: web_search first. Paywalled sites (investing.com, bloomberg.com, wsj.com, ft.com, barrons.com, seekingalpha.com) and Reddit are refused: use search snippets. On failure use another result, never retry the same URL.
 - Broad research: `web_search` first (never say you lack it), `web_fetch` only for a page needing a deeper read.
