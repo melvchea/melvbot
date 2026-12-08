@@ -124,7 +124,14 @@ async function googleFetch(url: string, init: RequestInit = {}): Promise<unknown
 async function driveFilesById(ids: string[]): Promise<Map<string, DriveFile>> {
   const found = new Map<string, DriveFile>();
   for (const id of ids.slice(0, DRIVE_LIST_PAGE_SIZE)) {
-    found.set(id, await driveFile(id, "id,name,createdTime,modifiedTime,appProperties,trashed"));
+    try {
+      found.set(id, await driveFile(id, "id,name,createdTime,modifiedTime,appProperties,trashed"));
+    } catch (error) {
+      // A deleted or unshared doc must not fail the whole index; other errors still do.
+      if (!(error instanceof GoogleHttpError && error.status === 404)) {
+        throw error;
+      }
+    }
   }
   return found;
 }
@@ -412,7 +419,11 @@ export async function listNoteIndexes(
   const byId = await driveFilesById(Object.values(notes));
   for (const [slug, docId] of Object.entries(notes)) {
     const item = byId.get(docId);
-    if (!item || item.trashed) {
+    if (!item) {
+      console.warn(`note ${slug}: Drive doc not found, skipped; fix [notes] in melvbot.toml`);
+      continue;
+    }
+    if (item.trashed) {
       continue;
     }
     const props = item.appProperties ?? {};

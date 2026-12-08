@@ -12,7 +12,7 @@ import {
   replaceNoteSection,
   resolveDescribeUseWhen,
 } from "../src/note/notes.js";
-import { trashDriveFile } from "../src/note/notes_google.js";
+import { listNoteIndexes, trashDriveFile } from "../src/note/notes_google.js";
 import { setMelvbotEnv } from "./helpers/env.js";
 import { jsonResponse, stubFetch } from "./helpers/fetch.js";
 import { tempDir } from "./helpers/temp.js";
@@ -64,6 +64,25 @@ test("note delete trashes the Doc via PATCH trashed, never a permanent Drive DEL
       [["PATCH", "/drive/v3/files/doc1", JSON.stringify({ trashed: true })]],
     );
   } finally {
+    stub.restore();
+    restoreEnv();
+  }
+});
+
+test("one missing note Doc is skipped instead of failing the whole note index", async () => {
+  const dir = tempDir("note-missing-");
+  writeFileSync(path.join(dir, "google_token.json"), JSON.stringify({ token: "t" }));
+  const restoreEnv = setMelvbotEnv({ MELVBOT_GOOGLE_HOME: dir });
+  const stub = stubFetch((url) =>
+    url.pathname.endsWith("/gone") ? jsonResponse({ error: { message: "File not found: gone." } }, 404) : jsonResponse({ name: "Kept" }),
+  );
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const indexes = await listNoteIndexes({ lost: "gone", kept: "doc1" }, null);
+    assert.deepEqual(indexes.map((note) => note.slug), ["kept"]);
+  } finally {
+    console.warn = warn;
     stub.restore();
     restoreEnv();
   }
