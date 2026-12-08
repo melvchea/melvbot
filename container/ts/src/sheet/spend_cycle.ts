@@ -10,6 +10,7 @@ export const OWNER2_ID_BASE = 1_000_000;
 export const OWNER1B_TARGET_FALLBACK = "500.00";
 /** Third-card rows use ids above this, so `spend void <id>` finds their Sheet. */
 export const OWNER1B_ID_BASE = 2_000_000;
+export const OWNER1C_ID_BASE = 3_000_000;
 export const TRANSACTIONS_TAB = "Transactions";
 export const OWNER1_TX_HEADERS = [
   "id",
@@ -31,12 +32,13 @@ export const OWNER2_TX_HEADERS = [
   "amount",
 ] as const;
 
-export type SpendCard = { owner: "owner1" | "owner2"; card: "card1" | "card2" | "card3" };
+export type SpendCard = { owner: "owner1" | "owner2"; card: "card1" | "card2" | "card3" | "card4" };
 
 const SPEND_CARDS: readonly SpendCard[] = [
   { owner: "owner1", card: "card1" },
   { owner: "owner2", card: "card2" },
   { owner: "owner1", card: "card3" },
+  { owner: "owner1", card: "card4" },
 ];
 
 /** Accepts ids, profile display names or the full label, since prompts render display names. */
@@ -73,7 +75,7 @@ export function spendCycle(
   spentOn: string,
 ): { cycleStart: string; cycleEnd: string } {
   const { y, m, d } = parseIsoDate(spentOn);
-  if (card.owner === "owner1" && card.card === "card1") {
+  if (card.card === "card1" || card.card === "card4") {
     const start = ymd(y, m, 1);
     const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
     const endDate = new Date(Date.UTC(next.y, next.m - 1, 1));

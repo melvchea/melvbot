@@ -6,7 +6,7 @@ import { tomlFilePath } from "./toml.js";
 export const SHEETS_TABLE = "sheets";
 export const NOTES_TABLE = "notes";
 
-const SHEET_KEYS = new Set(["owner1_spreadsheet_id", "owner2_spreadsheet_id", "ev_spreadsheet_id", "owner1b_spreadsheet_id"]);
+const SHEET_KEYS = new Set(["owner1_spreadsheet_id", "owner2_spreadsheet_id", "ev_spreadsheet_id", "owner1b_spreadsheet_id", "owner1c_spreadsheet_id"]);
 const NOTE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function splitKeepEnds(text: string): string[] {

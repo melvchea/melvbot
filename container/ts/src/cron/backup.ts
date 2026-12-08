@@ -124,6 +124,7 @@ export async function collectExports(): Promise<{ files: BackupFile[]; failures:
     owner2: sheets.owner2SpreadsheetId,
     ev: sheets.evSpreadsheetId,
     ...(sheets.owner1bSpreadsheetId ? { owner1b: sheets.owner1bSpreadsheetId } : {}),
+    ...(sheets.owner1cSpreadsheetId ? { owner1c: sheets.owner1cSpreadsheetId } : {}),
   };
   for (const [name, id] of Object.entries(sheetIds)) {
     jobs.push({

@@ -21,7 +21,7 @@ function cardKey(card: { owner: string; card: string }): string {
 
 export type HeadsUpCardInput = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2" | "card3";
+  card: "card1" | "card2" | "card3" | "card4";
   total: number;
   target: number;
   limit: number | null;
@@ -183,7 +183,7 @@ export type AutoHistoryCount = { slug: string; count: number };
 
 export type CycleSpendTotal = {
   owner: "owner1" | "owner2";
-  card: "card1" | "card2" | "card3";
+  card: "card1" | "card2" | "card3" | "card4";
   total: number;
   target: number;
   cycleEnd: string;

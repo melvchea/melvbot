@@ -24,10 +24,10 @@ export function loadProfile(filePath = profilePath()): Profile {
   return existsSync(filePath) ? parseProfile(readFileSync(filePath, "utf8")) : {};
 }
 
-/** Display names for the two owners, two cards and the vehicle; profile.toml keys owner1/owner2/card1/card2/card3/vehicle. */
-export type DisplayNames = { owner1: string; owner2: string; card1: string; card2: string; card3: string; vehicle: string };
+/** Display names for the two owners, two cards and the vehicle; profile.toml keys owner1/owner2/card1/card2/card3/card4/vehicle. */
+export type DisplayNames = { owner1: string; owner2: string; card1: string; card2: string; card3: string; card4: string; vehicle: string };
 
-const DISPLAY_FALLBACKS: DisplayNames = { owner1: "Owner 1", owner2: "Owner 2", card1: "Card 1", card2: "Card 2", card3: "Card 3", vehicle: "EV" };
+const DISPLAY_FALLBACKS: DisplayNames = { owner1: "Owner 1", owner2: "Owner 2", card1: "Card 1", card2: "Card 2", card3: "Card 3", card4: "Card 4", vehicle: "EV" };
 let displayCache: { file: string; names: DisplayNames } | undefined;
 
 /** Cached per profile path, so tests can point MELVBOT_CONFIG_DIR at a fixture. */
@@ -45,7 +45,7 @@ export function displayNames(): DisplayNames {
 }
 
 /** Display label such as "Alice CardOne" for an owner and card id. */
-export function cardLabel(owner: "owner1" | "owner2", card: "card1" | "card2" | "card3"): string {
+export function cardLabel(owner: "owner1" | "owner2", card: "card1" | "card2" | "card3" | "card4"): string {
   const names = displayNames();
   return `${names[owner]} ${names[card]}`;
 }

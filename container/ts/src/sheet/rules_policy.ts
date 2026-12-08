@@ -37,6 +37,9 @@ async function readRulesByKey(spreadsheetId: string): Promise<Map<string, string
  * key is missing or fails RULES_MONEY_RE.
  */
 export async function spendCardPolicy(card: SpendCard): Promise<SpendPolicy> {
+  if (card.card === "card4") {
+    return { target: "0.00", limit: null, policySource: "sheet" };
+  }
   const byKey = await readRulesByKey(spendSheetId(card));
   if (card.owner === "owner1") {
     const target = byKey.get("target");

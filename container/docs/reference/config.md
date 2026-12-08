@@ -20,6 +20,7 @@ owner1_spreadsheet_id = "..."
 owner2_spreadsheet_id = "..."
 ev_spreadsheet_id = "..."
 owner1b_spreadsheet_id = "..."  # optional third card; `sheet pin owner1b` adds its tabs
+owner1c_spreadsheet_id = "..."  # optional fourth card (calendar month, no target); `sheet pin owner1c`
 
 [notes]
 "slug" = "<Google Doc id>"

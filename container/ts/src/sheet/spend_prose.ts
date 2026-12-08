@@ -1,6 +1,6 @@
 import { listSpend, type SpendSummaryJson } from "./spend_list.js";
 import type { SpendCard } from "./spend_cycle.js";
-import { hasThirdCard } from "./toml.js";
+import { hasFourthCard, hasThirdCard } from "./toml.js";
 import { cardLabel, displayNames, type DisplayNames } from "../profile.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -12,6 +12,7 @@ const ASK_SUBJECTS = new Set(["spend", "card spend"]);
 const CARD1: SpendCard = { owner: "owner1", card: "card1" };
 const CARD2: SpendCard = { owner: "owner2", card: "card2" };
 const CARD3: SpendCard = { owner: "owner1", card: "card3" };
+const CARD4: SpendCard = { owner: "owner1", card: "card4" };
 
 type AliasTable = { map: ReadonlyMap<string, SpendCard>; phrases: string[]; alt: string };
 let aliasCache: { names: DisplayNames; table: AliasTable } | undefined;
@@ -38,6 +39,11 @@ function aliasTable(): AliasTable {
       ["card3", CARD3],
       [names.card3.toLowerCase(), CARD3],
       [cardLabel("owner1", "card3").toLowerCase(), CARD3],
+      ["owner1c", CARD4],
+      ["card4", CARD4],
+      [names.card4.toLowerCase(), CARD4],
+      [`uob ${names.card4.toLowerCase()}`, CARD4],
+      [cardLabel("owner1", "card4").toLowerCase(), CARD4],
     ]);
     const phrases = [...map.keys()].sort((a, b) => b.split(" ").length - a.split(" ").length);
     aliasCache = { names, table: { map, phrases, alt: phrases.join("|") } };
@@ -48,7 +54,8 @@ function aliasTable(): AliasTable {
 export function spendCardAsk(): string {
   const names = displayNames();
   const third = hasThirdCard() ? `, ${names.card3}` : "";
-  return `Name ${names.card2}${third} or ${names.card1}.`;
+  const fourth = hasFourthCard() ? `, ${names.card4}` : "";
+  return `Name ${names.card2}${third}${fourth} or ${names.card1}.`;
 }
 
 type IsoDate = { y: number; m: number; d: number };

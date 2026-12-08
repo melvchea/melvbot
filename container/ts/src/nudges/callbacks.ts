@@ -1,7 +1,7 @@
 import { melvbotCli } from "../assistant/tools.js";
 import { displayNames } from "../profile.js";
 import { markReviewed } from "./store.js";
-import { hasThirdCard } from "../sheet/toml.js";
+import { hasFourthCard, hasThirdCard } from "../sheet/toml.js";
 import {
   deleteDigestReceipt,
   getDigestReceipt,
@@ -53,6 +53,7 @@ function digestCardKeyboard(code: string): CallbackKeyboard {
         { text: `${names.owner2} ${names.card2}`, callback_data: `${DIGEST_LOG_PREFIX}pick|${code}|owner2` },
       ],
       ...(hasThirdCard() ? [[{ text: `${names.owner1} ${names.card3}`, callback_data: `${DIGEST_LOG_PREFIX}pick|${code}|owner1b` }]] : []),
+      ...(hasFourthCard() ? [[{ text: `${names.owner1} ${names.card4}`, callback_data: `${DIGEST_LOG_PREFIX}pick|${code}|owner1c` }]] : []),
       [{ text: "Cancel", callback_data: `${DIGEST_LOG_PREFIX}cancel|${code}` }],
     ],
   };
@@ -108,7 +109,7 @@ export async function handleDigestLog(
       return { text: EXPIRED_TEXT };
     }
     const owner = cardChoice === "owner2" ? "owner2" : "owner1";
-    const card = cardChoice === "owner2" ? "card2" : cardChoice === "owner1b" ? "card3" : "card1";
+    const card = cardChoice === "owner2" ? "card2" : cardChoice === "owner1b" ? "card3" : cardChoice === "owner1c" ? "card4" : "card1";
     try {
       // `sheet spend add` takes spentOn/merchant/amount positionally, after
       // the --owner/--card flags: `spend add --owner X --card Y <date> <merchant> <amount>`.

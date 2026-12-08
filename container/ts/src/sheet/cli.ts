@@ -4,7 +4,7 @@ import { applySheetRename, type SheetName } from "./sheet_prose.js";
 import { listSpend, listSpendAll } from "./spend_list.js";
 import { RULES_TAB, readSheetRules } from "./rules.js";
 import { ensureSheetTabs } from "./sheets.js";
-import { hasThirdCard } from "./toml.js";
+import { hasFourthCard, hasThirdCard } from "./toml.js";
 import { OWNER1B_TARGET_FALLBACK, OWNER1_TX_HEADERS, TRANSACTIONS_TAB } from "./spend_cycle.js";
 import { upsertSpend, voidSpend } from "./spend_write.js";
 import { listEv } from "./ev_list.js";
@@ -47,6 +47,7 @@ export const SHEET_PIN_KEYS: Record<string, string> = {
   owner2: "owner2_spreadsheet_id",
   ev: "ev_spreadsheet_id",
   owner1b: "owner1b_spreadsheet_id",
+  owner1c: "owner1c_spreadsheet_id",
 };
 
 /** One line per Sheet for the assistant's system-prompt recall index. */
@@ -56,6 +57,7 @@ export function sheetDescriptions(): Record<string, string> {
     owner2: `${cardLabel("owner2", "card2")} card spend`,
     ev: `${vehicleName()} M6 charges`,
     ...(hasThirdCard() ? { owner1b: `${cardLabel("owner1", "card3")} card spend (card3)` } : {}),
+    ...(hasFourthCard() ? { owner1c: `${cardLabel("owner1", "card4")} card spend (card4)` } : {}),
   };
 }
 
@@ -228,7 +230,7 @@ export async function runSheetCli(args: string[]): Promise<number> {
     if (args[0] === "rename") {
       const [name, ...titleWords] = args.slice(1);
       const title = titleWords.join(" ").trim();
-      if (!name || !title || !["owner1", "owner2", "ev", "owner1b"].includes(name)) {
+      if (!name || !title || !["owner1", "owner2", "ev", "owner1b", "owner1c"].includes(name)) {
         return usage();
       }
       const result = await applySheetRename(name as SheetName, title);
@@ -252,6 +254,9 @@ export async function runSheetCli(args: string[]): Promise<number> {
           { name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] },
           { name: RULES_TAB, rows: [["key", "value"], ["target", OWNER1B_TARGET_FALLBACK]] },
         ]);
+      }
+      if (name === "owner1c") {
+        await ensureSheetTabs(spreadsheetId, [{ name: TRANSACTIONS_TAB, rows: [[...OWNER1_TX_HEADERS, "voided_at"]] }]);
       }
       rewriteSheetTomlKey({ table: SHEETS_TABLE, key, value: spreadsheetId });
       writeJson({ pinned: true, name, spreadsheet_id: spreadsheetId });

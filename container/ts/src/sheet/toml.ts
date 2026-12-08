@@ -7,6 +7,8 @@ export type SheetsToml = {
   evSpreadsheetId: string;
   /** owner1's third card; the card is off until this Sheet is pinned. */
   owner1bSpreadsheetId?: string;
+  /** owner1's fourth card (calendar month, no target); off until pinned. */
+  owner1cSpreadsheetId?: string;
 };
 
 export function tomlFilePath(): string {
@@ -33,6 +35,7 @@ export function parseSheetsSection(text: string): SheetsToml | null {
   let owner2SpreadsheetId = "";
   let evSpreadsheetId = "";
   let owner1bSpreadsheetId = "";
+  let owner1cSpreadsheetId = "";
   for (const raw of lines) {
     const line = raw.trim();
     if (line.startsWith("[") && line.endsWith("]")) {
@@ -54,6 +57,8 @@ export function parseSheetsSection(text: string): SheetsToml | null {
       owner2SpreadsheetId = value;
     } else if (key === "owner1b_spreadsheet_id") {
       owner1bSpreadsheetId = value;
+    } else if (key === "owner1c_spreadsheet_id") {
+      owner1cSpreadsheetId = value;
     } else if (key === "ev_spreadsheet_id") {
       evSpreadsheetId = value;
     }
@@ -62,11 +67,23 @@ export function parseSheetsSection(text: string): SheetsToml | null {
   if (!owner1SpreadsheetId || !owner2SpreadsheetId || !evSpreadsheetId) {
     return null;
   }
-  return { owner1SpreadsheetId, owner2SpreadsheetId, evSpreadsheetId, ...(owner1bSpreadsheetId ? { owner1bSpreadsheetId } : {}) };
+  return {
+    owner1SpreadsheetId,
+    owner2SpreadsheetId,
+    evSpreadsheetId,
+    ...(owner1bSpreadsheetId ? { owner1bSpreadsheetId } : {}),
+    ...(owner1cSpreadsheetId ? { owner1cSpreadsheetId } : {}),
+  };
 }
 
-/** The Sheet backing a card; throws when the third card has no pinned Sheet. */
+/** The Sheet backing a card; throws when the third or fourth card has no pinned Sheet. */
 export function spendSheetId(card: { owner: string; card: string }, ids = loadSheetsToml()): string {
+  if (card.card === "card4") {
+    if (!ids.owner1cSpreadsheetId) {
+      throw new Error("missing owner1c_spreadsheet_id in melvbot.toml (sheet pin owner1c)");
+    }
+    return ids.owner1cSpreadsheetId;
+  }
   if (card.card !== "card3") {
     return card.owner === "owner1" ? ids.owner1SpreadsheetId : ids.owner2SpreadsheetId;
   }
@@ -74,6 +91,11 @@ export function spendSheetId(card: { owner: string; card: string }, ids = loadSh
     throw new Error("missing owner1b_spreadsheet_id in melvbot.toml (sheet pin owner1b)");
   }
   return ids.owner1bSpreadsheetId;
+}
+
+/** True once the fourth card's Sheet is pinned. */
+export function hasFourthCard(filePath = tomlFilePath()): boolean {
+  return existsSync(filePath) && Boolean(parseSheetsSection(readFileSync(filePath, "utf8"))?.owner1cSpreadsheetId);
 }
 
 /** True once the third card's Sheet is pinned; false on a missing or partial toml. */

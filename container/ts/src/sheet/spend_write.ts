@@ -1,5 +1,6 @@
 import {
   OWNER1B_ID_BASE,
+  OWNER1C_ID_BASE,
   OWNER2_ID_BASE,
   OWNER2_TX_HEADERS,
   OWNER1_TX_HEADERS,
@@ -64,7 +65,8 @@ async function putOwner1(card: SpendCard, row: SpendRow, existing: SpendRow | un
   };
   if (existing === undefined) {
     const next = nextNumericId(await listSpendRows(card));
-    outgoing.id = String(card.card === "card3" ? Math.max(next, OWNER1B_ID_BASE + 1) : next);
+    const base = card.card === "card4" ? OWNER1C_ID_BASE : card.card === "card3" ? OWNER1B_ID_BASE : 0;
+    outgoing.id = String(Math.max(next, base + 1));
     await appendNamed(spreadsheetId, TRANSACTIONS_TAB, OWNER1_TX_HEADERS, outgoing);
     return { ...row, id: outgoing.id };
   }
@@ -201,7 +203,10 @@ export async function voidSpend(entryId: number): Promise<void> {
     });
     return;
   }
-  const spreadsheetId = spendSheetId({ owner: "owner1", card: entryId >= OWNER1B_ID_BASE ? "card3" : "card1" });
+  const spreadsheetId = spendSheetId({
+    owner: "owner1",
+    card: entryId >= OWNER1C_ID_BASE ? "card4" : entryId >= OWNER1B_ID_BASE ? "card3" : "card1",
+  });
   const sheet = await sheetValues(spreadsheetId, TRANSACTIONS_TAB);
   // Bug: without a voided_at header the stamp landed in an unnamed column and the list never saw it.
   if (!(sheet[0] ?? []).includes("voided_at")) {

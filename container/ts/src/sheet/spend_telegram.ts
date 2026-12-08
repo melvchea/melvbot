@@ -26,7 +26,8 @@ export function spendTelegramTotals(total: number, target: number, limit: number
   if (limit !== null) {
     return owner2Totals(total, target, limit);
   }
-  return owner1Totals(total, target);
+  // A zero target means the card is tracked for totals only.
+  return target === 0 ? `Spent ${formatMoney(total)}` : owner1Totals(total, target);
 }
 
 function owner2Totals(total: number, target: number, limit: number): string {
