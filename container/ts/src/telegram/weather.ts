@@ -1,3 +1,5 @@
+import { readSharedLocation, type SharedLocation } from "./weather_message.js";
+
 const FORECAST_24H =
   "https://api.data.gov.sg/v1/environment/24-hour-weather-forecast";
 const FORECAST_2H =
@@ -590,6 +592,75 @@ function formatCronWeatherDate(now: Date): string {
   return `${weekday} ${day} ${month}`;
 }
 
+function isInSingapore({ latitude, longitude }: SharedLocation): boolean {
+  return latitude >= 1.15 && latitude <= 1.48 && longitude >= 103.6 && longitude <= 104.1;
+}
+
+async function fetchOpenMeteo<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { "user-agent": USER_AGENT },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`Open-Meteo fetch failed: ${response.status}`);
+  }
+  return (await response.json()) as T;
+}
+
+function skyConditions(code: number): string {
+  if (code >= THUNDER_CODE_MIN) return "Thundery Showers";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Snow";
+  if (code >= 80) return "Showers";
+  if (code >= 61) return "Rain";
+  if (code >= RAIN_CODE_MIN) return "Drizzle";
+  if (code >= 45) return "Mist";
+  if (code === 3) return "Cloudy";
+  return code === 2 ? "Partly Cloudy" : "Fair";
+}
+
+type LocalForecast = {
+  utc_offset_seconds: number;
+  current: { temperature_2m: number; weather_code: number; wind_direction_10m: number };
+  hourly: HourlyOutlook;
+};
+
+/** Outside Singapore, NEA has nothing: Open-Meteo at the shared location. */
+async function formatLocalWeather(location: SharedLocation, now: Date, cronLayout: boolean): Promise<string> {
+  const at = `latitude=${location.latitude}&longitude=${location.longitude}`;
+  const [forecast, air] = await Promise.all([
+    fetchOpenMeteo<LocalForecast>(
+      `https://api.open-meteo.com/v1/forecast?${at}&current=temperature_2m,weather_code,wind_direction_10m` +
+        "&hourly=precipitation_probability,weather_code&forecast_hours=6&timezone=auto&timeformat=unixtime",
+    ),
+    fetchOpenMeteo<{ current?: { pm2_5?: number | null } }>(
+      `https://air-quality-api.open-meteo.com/v1/air-quality?${at}&current=pm2_5`,
+    ).catch(() => null),
+  ]);
+  const { current, hourly } = forecast;
+  let chance = 0;
+  let code = current.weather_code;
+  hourly.time.forEach((seconds, i) => {
+    const start = seconds * 1000;
+    const slotCode = hourly.weather_code[i] ?? 0;
+    const slotChance = hourly.precipitation_probability[i] ?? 0;
+    const inWindow = start + 3_600_000 > now.getTime() && start < now.getTime() + ROUTINE_HOURS * 3_600_000;
+    if (inWindow && slotCode >= RAIN_CODE_MIN && slotChance >= RAIN_CHANCE_MIN) {
+      chance = Math.max(chance, slotChance);
+      code = Math.max(code, slotCode);
+    }
+  });
+  const conditions = skyConditions(code);
+  const odds = chance ? `${chance}% chance` : code >= RAIN_CODE_MIN ? "now" : "no rain";
+  const pm25 = air?.current?.pm2_5;
+  const airClause = pm25 == null ? "" : `, PM2.5 ${Math.round(pm25)} (${pm25Activity(pm25Band(pm25))})`;
+  const bullet = `${conditions} in ${hourWindow(ROUTINE_HOURS)} (${odds}), ${Math.round(current.temperature_2m)}°C` +
+    renderWindClause([current.wind_direction_10m]) + airClause;
+  const parts = sgtParts(now);
+  const title = `Local Weather ${formatCronWeatherDate(now)} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
+  const localHour = new Date(now.getTime() + forecast.utc_offset_seconds * 1000).getUTCHours();
+  return cronLayout ? `${title}\n\n${conditionIcon(conditions, localHour)} ${bullet}` : `🌤️ ${title}\n${bullet}`;
+}
+
 export async function formatWeatherMessage(
   options: {
     now?: Date;
@@ -600,9 +671,14 @@ export async function formatWeatherMessage(
     outlook?: HourlyOutlook | null;
     airTemp?: number | null;
     cronLayout?: boolean;
+    location?: SharedLocation | null;
   } = {},
 ): Promise<string> {
   const now = options.now ?? new Date();
+  const location = options.location === undefined ? readSharedLocation() : options.location;
+  if (location && !isInSingapore(location)) {
+    return formatLocalWeather(location, now, options.cronLayout ?? false);
+  }
   const live = options.forecast === undefined;
   const forecast = options.forecast ?? (await fetchJson(FORECAST_24H, now));
   const nowcast =

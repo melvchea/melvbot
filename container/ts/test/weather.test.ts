@@ -7,7 +7,8 @@ import {
   replacePriorMessages,
 } from "../src/telegram/weather_message.js";
 
-import { renderWeatherBullet, renderWindClause, shouldSendWeather } from "../src/telegram/weather.js";
+import { formatWeatherMessage, renderWeatherBullet, renderWindClause, shouldSendWeather } from "../src/telegram/weather.js";
+import { matchWeather } from "../src/telegram/prose_intercept.js";
 import { tempDir } from "./helpers/temp.js";
 
 test("morning update deletes every message of the prior run and records the new ones", async () => {
@@ -63,4 +64,26 @@ test("wind clause uses circular mean so 350° and 10° average to N", () => {
   assert.equal(renderWindClause([350, 10, 0]), ", Wind N");
   assert.equal(renderWindClause([100, 106, 139]), ", Wind SE");
   assert.equal(renderWindClause([]), "");
+});
+
+test("a shared location outside Singapore gets local Open-Meteo weather", async (t) => {
+  const now = new Date("2026-12-08T04:00:00Z");
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    assert.match(url, /open-meteo\.com.*latitude=35\.68&longitude=139\.69/);
+    return Response.json(url.includes("air-quality")
+      ? { current: { pm2_5: 12 } }
+      : {
+          utc_offset_seconds: 32400,
+          current: { temperature_2m: 9.4, weather_code: 3, wind_direction_10m: 0 },
+          hourly: { time: [now.getTime() / 1000 + 3600], weather_code: [61], precipitation_probability: [70] },
+        });
+  });
+  const text = await formatWeatherMessage({ now, location: { latitude: 35.68, longitude: 139.69 }, cronLayout: true });
+  assert.equal(text, "Local Weather Tue 8 Dec 12:00\n\n🌧️ Rain in next 4 hours (70% chance), 9°C, Wind N, PM2.5 12 (Normal)");
+});
+
+test("typed weather asks are intercepted, other places are not", () => {
+  assert.equal(matchWeather("What's the weather?"), "here");
+  assert.equal(matchWeather("singapore weather"), "singapore");
+  assert.equal(matchWeather("weather in Tokyo"), null);
 });

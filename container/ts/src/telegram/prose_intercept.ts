@@ -5,6 +5,7 @@ import { attachedImageMime } from "./image_caption.js";
 import { soleNonemptyLineStripped } from "./prose_line.js";
 import { noteListReply, parseNoteListDirective } from "../note/note_prose.js";
 import { parseSheetListDirective, sheetListReply } from "../sheet/sheet_prose.js";
+import { formatWeatherMessage } from "./weather.js";
 import { matchOcrProse } from "./ocr_prose.js";
 import { logIntercept, withTimeout } from "./intercept_log.js";
 import type { LinkListMessage } from "./link_list.js";
@@ -26,6 +27,14 @@ async function sendLinkList(api: TelegramApi, chatId: number, message: LinkListM
 
 async function sendSheetRich(api: TelegramApi, chatId: number, body: string): Promise<void> {
   await deliverSegments(api, chatId, body, null);
+}
+
+export function matchWeather(line: string): "here" | "singapore" | null {
+  const text = line.toLowerCase().replace(/[\s?!.]+$/, "");
+  if (text === "singapore weather" || text === "weather in singapore") {
+    return "singapore";
+  }
+  return /^(?:weather|afternoon weather|what(?:'|’)?s the weather)$/.test(text) ? "here" : null;
 }
 
 /** A bare yes/ok/y/confirm (any case, trailing punctuation): answers a pending confirmation without a Claude call. */
@@ -144,6 +153,12 @@ const INTERCEPTS: Intercept[] = [
   entry("ev", "line", (l) => parseEvShowDirective(l) || null, async ({ api, chatId, state }) => {
     state.name = "ev";
     await sendSheetRich(api, chatId, await withTimeout(evShowReply(), EXTERNAL_MS, "ev"));
+    return true;
+  }),
+  entry("weather", "line", matchWeather, async ({ api, chatId, state }, ask) => {
+    state.name = "weather";
+    const options = ask === "singapore" ? { location: null } : {};
+    await api.sendMessage(chatId, await withTimeout(formatWeatherMessage({ ...options, cronLayout: true }), EXTERNAL_MS, "weather"));
     return true;
   }),
   // Multi-line batches need the whole text, so this runs on `text` (after the single-line intercepts).

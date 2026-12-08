@@ -1,8 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const WEATHER_HEADER = "🌤️ Singapore Weather ";
-
 export type WeatherMessageRef = {
   chatId: number;
   messageId: number;
@@ -24,6 +22,30 @@ export function weatherBandPath(): string {
 
 export function dcaMessageStatePath(): string {
   return path.join(path.dirname(weatherMessageStatePath()), "dca-message.json");
+}
+
+export type SharedLocation = { latitude: number; longitude: number };
+
+export function sharedLocationPath(): string {
+  return path.join(path.dirname(weatherMessageStatePath()), "location.json");
+}
+
+/** Rounded to about 1 km: enough for weather, and all that is stored or sent to Open-Meteo. */
+export function writeSharedLocation(location: SharedLocation, filePath = sharedLocationPath()): void {
+  const round = (value: number) => Math.round(value * 100) / 100;
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = `${filePath}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ latitude: round(location.latitude), longitude: round(location.longitude) }));
+  renameSync(tmp, filePath);
+}
+
+export function readSharedLocation(filePath = sharedLocationPath()): SharedLocation | null {
+  try {
+    const raw = JSON.parse(readFileSync(filePath, "utf8")) as Partial<SharedLocation>;
+    return Number.isFinite(raw.latitude) && Number.isFinite(raw.longitude) ? (raw as SharedLocation) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type WeatherWatch = {
@@ -118,7 +140,7 @@ export async function deleteQuotedStaleWeather(
 ): Promise<void> {
   const messageId = reply?.message_id;
   const text = reply?.text ?? "";
-  const quotedWeather = text.startsWith("Singapore Weather ") || text.startsWith(WEATHER_HEADER);
+  const quotedWeather = /^(?:🌤️ )?(?:Singapore|Local) Weather /.test(text);
   if (messageId === undefined || !quotedWeather) {
     return;
   }

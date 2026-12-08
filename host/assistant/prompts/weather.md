@@ -6,7 +6,7 @@ always: false
 
 # Singapore weather
 
-A sole line such as `singapore weather`, `what's the weather` or `weather in singapore` is answered with the NEA forecast and is not an agent turn. Never web search for a live forecast.
+A sole line such as `singapore weather`, `what's the weather` or `weather in singapore` is answered in code and is not an agent turn. Weather follows the user's last shared Telegram location (pin or live location): NEA in Singapore, Open-Meteo elsewhere; `singapore weather` is always NEA. Never web search for a live forecast.
 
 Schedule: morning and afternoon NEA still go out on the morning update and afternoon weather timers.
 - Send every hour from 6am through 10pm SGT, whatever the rain or PM2.5.

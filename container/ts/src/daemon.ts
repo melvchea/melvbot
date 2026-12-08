@@ -10,7 +10,8 @@ import { helpText, isBuiltinCommand, parseCommaCommand, resolveCommaBind } from 
 import { logIntercept } from "./telegram/intercept_log.js";
 import { statusText } from "./telegram/status.js";
 import { dispatchProseIntercept, isConfirmYes } from "./telegram/prose_intercept.js";
-import { deleteQuotedStaleWeather } from "./telegram/weather_message.js";
+import { formatWeatherMessage } from "./telegram/weather.js";
+import { deleteQuotedStaleWeather, writeSharedLocation } from "./telegram/weather_message.js";
 import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
@@ -739,6 +740,12 @@ async function processTextWithoutCommaCheck(
 export async function handleIncoming(api: TelegramApi, msg: TelegramMessage): Promise<void> {
   rememberPhoto(msg);
   await deleteQuotedStaleWeather(api, msg.chat.id, msg.reply_to_message);
+  // A venue is a place picked from the map, not where the user is.
+  if (msg.location && !msg.venue) {
+    writeSharedLocation(msg.location);
+    await api.sendMessage(msg.chat.id, await formatWeatherMessage({ cronLayout: true }));
+    return;
+  }
   const incomingVoice = Boolean(msg.voice);
   const text = await resolveIncomingText(api, msg);
   const parsed = parseCommaCommand(text);
@@ -1078,7 +1085,7 @@ export async function pollLoop(api: TelegramApi): Promise<void> {
     }
     for (const update of updates) {
       offset = update.update_id + 1;
-      const chatId = update.callback_query?.message?.chat.id ?? update.message?.chat.id;
+      const chatId = update.callback_query?.message?.chat.id ?? (update.message ?? update.edited_message)?.chat.id;
       if (!isHomeChat(chatId)) {
         writeLastUpdateId(update.update_id);
         continue;
@@ -1090,6 +1097,9 @@ export async function pollLoop(api: TelegramApi): Promise<void> {
         } else if (update.message) {
           console.log("telegram_update", update.update_id);
           await handleIncoming(api, update.message);
+        } else if (update.edited_message?.location) {
+          // Live location moves arrive as edits; other edited messages are ignored.
+          writeSharedLocation(update.edited_message.location);
         }
       } catch (error) {
         console.error("update failed", error);

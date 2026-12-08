@@ -21,7 +21,7 @@ An unknown comma word replies `Unknown command ,word`; the old `,usage`, `,image
 
 Whole-message phrasings (trailing `.!?` is fine):
 
-- **Weather:** `weather`, `singapore weather`, `afternoon weather`
+- **Weather:** `weather`, `singapore weather`, `afternoon weather`, `what's the weather`; share a Telegram location or live location to get weather there (NEA in Singapore, Open-Meteo elsewhere)
 - **Calendar:** `calendar`, `what's on today|tomorrow|this week`, `schedule tomorrow`
 - **Tasks:** `tasks`, `my to-do list`
 - **Reminders:** `reminders`, `what reminders do I have` (Recurring jobs, Upcoming 7 days incl. family calendar, Tasks)

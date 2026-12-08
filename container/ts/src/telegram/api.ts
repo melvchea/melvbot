@@ -31,6 +31,8 @@ export type TelegramMessage = {
   caption?: string;
   message_thread_id?: number;
   reply_to_message?: { message_id: number; text?: string; caption?: string };
+  location?: { latitude: number; longitude: number };
+  venue?: object;
   voice?: { file_id: string };
   photo?: { file_id: string }[];
   document?: { file_id: string; mime_type?: string; file_name?: string; file_size?: number };
@@ -44,6 +46,7 @@ export type TelegramMessage = {
 export type TelegramUpdate = {
   update_id: number;
   message?: TelegramMessage;
+  edited_message?: TelegramMessage;
   callback_query?: {
     id: string;
     from: { id: number };
@@ -63,7 +66,7 @@ export class TelegramApi {
   async getUpdates(offset?: number, timeout = 50): Promise<TelegramUpdate[]> {
     const payload: Record<string, unknown> = {
       timeout,
-      allowed_updates: ["message", "callback_query"],
+      allowed_updates: ["message", "edited_message", "callback_query"],
     };
     if (offset !== undefined) {
       payload.offset = offset;
