@@ -10,7 +10,7 @@ export type SheetName = "owner1" | "owner2" | "ev" | "owner1b" | "owner1c";
 
 function sheetDisplayNames(): Record<SheetName, string> {
   const names = displayNames();
-  return { owner1: names.owner1, owner2: names.owner2, ev: vehicleName(), owner1b: `${names.owner1} ${names.card3}`, owner1c: `${names.owner1} ${names.card4}` };
+  return { owner1: `${names.owner1} ${names.card1}`, owner2: names.owner2, ev: vehicleName(), owner1b: `${names.owner1} ${names.card3}`, owner1c: `${names.owner1} ${names.card4}` };
 }
 
 const SHEET_LIST_RE =

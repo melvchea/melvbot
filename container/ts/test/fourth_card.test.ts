@@ -28,3 +28,8 @@ test("fourth card: a pin result reads as a sentence, not JSON", () => {
   const out = friendlyCliOutput(JSON.stringify({ pinned: true, name: "owner1c", spreadsheet_id: "abc" }));
   assert.equal(out, "Connected Alice CardFour Sheet\nhttps://docs.google.com/spreadsheets/d/abc/edit");
 });
+
+test("sheet label: the first card's Sheet names its card", () => {
+  const out = friendlyCliOutput(JSON.stringify({ pinned: true, name: "owner1", spreadsheet_id: "abc" }));
+  assert.match(out ?? "", /^Connected Alice CardOne Sheet\n/);
+});
