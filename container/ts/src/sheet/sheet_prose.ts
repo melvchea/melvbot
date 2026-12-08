@@ -45,7 +45,7 @@ function readSheetIds(): Partial<Record<SheetName, string>> {
 
 export async function sheetListReply(): Promise<LinkListMessage> {
   const ids = readSheetIds();
-  const lines: Array<{ label: string; url?: string }> = [];
+  const lines: Array<{ label: string; url?: string; prefix?: string }> = [];
   const sheets: SheetName[] = ["owner1", "owner2", "ev", ...(ids.owner1b ? (["owner1b"] as const) : []), ...(ids.owner1c ? (["owner1c"] as const) : [])];
   for (const sheet of sheets) {
     const spreadsheetId = ids[sheet];
@@ -60,7 +60,8 @@ export async function sheetListReply(): Promise<LinkListMessage> {
         continue;
       }
       lines.push({
-        label: `${sheetDisplayNames()[sheet]} — ${item.name ?? sheetDisplayNames()[sheet]}`,
+        prefix: `${sheetDisplayNames()[sheet]} — `,
+        label: item.name ?? sheetDisplayNames()[sheet],
         url: googleSheetEditUrl(spreadsheetId),
       });
     } catch {
