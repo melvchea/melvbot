@@ -5,7 +5,7 @@ import { ProviderHttpError } from "./providers/http_error.js";
  * Monthly call counters for the paid-credit page providers. A provider is only skipped once it is at its
  * limit or answered 402/429 (until the month ends); nothing is held back early to save credits.
  */
-export const WEB_QUOTA_DEFAULTS = { firecrawl: 1000, brightdata: 5000 } as const;
+export const WEB_QUOTA_DEFAULTS = { firecrawl: 1500, brightdata: 5000 } as const;
 export type QuotaProvider = keyof typeof WEB_QUOTA_DEFAULTS;
 const SGT_OFFSET_MS = 8 * 3600_000;
 
