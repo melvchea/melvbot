@@ -122,6 +122,11 @@ function openDb(dbPath = conversationDbPath()): DatabaseSync {
       dismissed_at INTEGER NOT NULL
     )
   `);
+  // Dismissals are per payload, so a new text for the same section is still offered.
+  const dismissalColumns = (db.prepare("PRAGMA table_info(offer_dismissals)").all() as { name: string }[]).map((column) => column.name);
+  if (!dismissalColumns.includes("payload_hash")) {
+    db.exec("ALTER TABLE offer_dismissals ADD COLUMN payload_hash TEXT");
+  }
   db.exec("DROP TABLE IF EXISTS recall_events");
   db.exec("DROP TABLE IF EXISTS note_reads");
   db.exec(`
@@ -517,10 +522,10 @@ export function renameOfferDismissals(from: string, to: string, dbPath = convers
   }
 }
 
-export function recordOfferDismissal(slug: string, section: string, dbPath = conversationDbPath(), now = Date.now()): void {
+export function recordOfferDismissal(slug: string, section: string, payloadHash: string, dbPath = conversationDbPath(), now = Date.now()): void {
   const db = openDb(dbPath);
   try {
-    db.prepare("INSERT INTO offer_dismissals (slug, section, dismissed_at) VALUES (?, ?, ?)").run(slug, section, now);
+    db.prepare("INSERT INTO offer_dismissals (slug, section, dismissed_at, payload_hash) VALUES (?, ?, ?, ?)").run(slug, section, now, payloadHash);
   } finally {
     db.close();
   }
@@ -529,6 +534,7 @@ export function recordOfferDismissal(slug: string, section: string, dbPath = con
 export function offerDismissedRecently(
   slug: string,
   section: string,
+  payloadHash: string,
   dbPath = conversationDbPath(),
   now = Date.now(),
 ): boolean {
@@ -536,9 +542,9 @@ export function offerDismissedRecently(
   try {
     const row = db
       .prepare(
-        "SELECT dismissed_at FROM offer_dismissals WHERE slug = ? AND section = ? ORDER BY dismissed_at DESC LIMIT 1",
+        "SELECT dismissed_at FROM offer_dismissals WHERE slug = ? AND section = ? AND payload_hash = ? ORDER BY dismissed_at DESC LIMIT 1",
       )
-      .get(slug, section) as { dismissed_at: number } | undefined;
+      .get(slug, section, payloadHash) as { dismissed_at: number } | undefined;
     return row !== undefined && now - Number(row.dismissed_at) < OFFER_DISMISS_MS;
   } finally {
     db.close();

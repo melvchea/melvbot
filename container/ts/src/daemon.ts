@@ -858,9 +858,9 @@ async function handleConfirmCallback(
   }
   if (!confirmed) {
     if (confirmation.action === "offer_save") {
-      const fields = confirmation.payload as { slug?: unknown; section?: unknown } | undefined;
-      if (typeof fields?.slug === "string" && typeof fields.section === "string") {
-        recordOfferDismissal(fields.slug, fields.section);
+      const fields = confirmation.payload as { slug?: unknown; section?: unknown; payloadHash?: unknown } | undefined;
+      if (typeof fields?.slug === "string" && typeof fields.section === "string" && typeof fields.payloadHash === "string") {
+        recordOfferDismissal(fields.slug, fields.section, fields.payloadHash);
       }
       recordSave(false);
     }

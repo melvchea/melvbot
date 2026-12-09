@@ -9,6 +9,8 @@ import { ftsNotes, refreshNoteFts } from "../../src/assistant/recall_index.js";
 import {
   formatEpisode,
   latestEpisode,
+  offerDismissedRecently,
+  recordOfferDismissal,
   recordTurn,
   TURN_LOG_PROMPT_DAYS,
   TURN_LOG_PROMPT_KEEP_CHARS,
@@ -140,4 +142,14 @@ test("recordTurn cuts prompts older than TURN_LOG_PROMPT_DAYS to a short prefix 
   } finally {
     db.close();
   }
+});
+
+// Bug: dismissing one offer blocked every later save to the same Note section for 24h, even with new text.
+test("a dismissed offer blocks only the same payload", () => {
+  const dbPath = tempDbPath();
+  const now = Date.now();
+  recordOfferDismissal("trip", "## History", "hash-a", dbPath, now);
+  assert.equal(offerDismissedRecently("trip", "## History", "hash-a", dbPath, now + 1000), true);
+  assert.equal(offerDismissedRecently("trip", "## History", "hash-b", dbPath, now + 1000), false);
+  assert.equal(offerDismissedRecently("trip", "## History", "hash-a", dbPath, now + 25 * 60 * 60_000), false);
 });

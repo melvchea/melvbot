@@ -510,7 +510,7 @@ async function runOfferSave(args: ToolArgs, state: McpTurnState): Promise<ToolRe
     if (state.untrustedContentSeen) {
       assertWriteAllowedAfterUntrusted("offer_save", state.userMessageThisTurn);
     }
-    if (offerDismissedRecently(slug, section)) {
+    if (offerDismissedRecently(slug, section, hashOfferSavePayload(slug, section, text))) {
       return "refused: that save was dismissed recently";
     }
     const existing = await listNotes();

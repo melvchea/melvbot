@@ -130,10 +130,10 @@ export function noteFooter(input: FooterInput): NoteFooter | null {
   const section = "## History";
   // Notes that steer behaviour never take web text from a button.
   const guarded = NO_HISTORY_WRITE_SLUGS.has(noteSlug) || (PROCEDURE_NOTE_SLUGS as readonly string[]).includes(noteSlug);
-  if (guarded || input.wroteNote || offerDismissedRecently(noteSlug, section)) {
+  const saveText = webSaveText(input.answer);
+  if (guarded || input.wroteNote || offerDismissedRecently(noteSlug, section, hashOfferSavePayload(noteSlug, section, saveText))) {
     return plain;
   }
-  const saveText = webSaveText(input.answer);
   const summary = `${label ? `${label}\n\n` : ""}Save to ${noteSlug}?\n• ${saveText}`;
   const offer = createConfirmation(chatKey, "offer_save", { slug: noteSlug, section, text: saveText, payloadHash: hashOfferSavePayload(noteSlug, section, saveText) }, summary);
   return { text: summary, offer };
