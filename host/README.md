@@ -34,7 +34,7 @@ Launch an ad-hoc Haiku 5.5 medium agent (`Agent` with `subagent_type: general-pu
 ## Cost rules (full form of CLAUDE.md "Cost per completed outcome")
 - Per MTok (API list prices, refreshed daily by `dprices` into `~/.local/state/melvbot/prices.tsv`, which `dsaved` reads; 2026-10-25): Opus 5.5 in $4, out $20, cache write $5 (5m) / $8 (1h), read $0.20; Sonnet 5.5 in $2, out $10, write $2.50 / $4, read $0.10; bot Haiku 5.5 in $0.10, out $0.50, write $0.125 / $0.20, read $0.01 (5× above 100K-token prompts). The Pro plan has no per-token price; these rates only estimate the value of its quota. MiniMax is prepaid to 2027-04-28 and now serves only the bot's image and video reading (re-compare with Haiku 5.5 at renewal).
 - Redos cost most: ask first and verify before reporting done.
-- Execution gate: before any edit, agent launch, deploy or commit, ask a yes/no AskUserQuestion "Are all prompts and decisions in?" (batched with open decisions); proceed only on yes; a later request reopens it. Read-only lookups need no gate.
+- Execution gate: before an edit, agent launch, deploy or commit not already approved item by item, ask a yes/no AskUserQuestion "Are all prompts and decisions in?" (batched with open decisions); proceed only on yes; a later request reopens it. Read-only lookups need no gate.
 - Output costs 5× input: no restating plans, specs or tool results, no narration between tool calls; batch edits into one turn, verify once.
 - Input: `rg`/`sed -n`/`offset`+`limit`, no whole files or re-reads; long output via `tail`; batch independent calls. Docker, git push, dbuild, ddeploy run as standalone Bash calls (`git -C`, absolute paths, `env X=… cmd`, no `cd …;`/`export …;`) so sandbox excludedCommands match. Never re-run a helper to re-read output already in context.
 - Cache: the MCP set stays unchanged mid-session; auto-compact at 40%; subagents start cold. Long sessions re-read the whole context every turn (see `dsaved --sessions`): `/clear` once an outcome is done.
@@ -42,6 +42,7 @@ Launch an ad-hoc Haiku 5.5 medium agent (`Agent` with `subagent_type: general-pu
 - Before re-reviewing Telegram memory, recall or prompt-cache cost, read "Reviewed, no action" in `container/docs/how-to/performance.md`.
 
 ## Claude Code wiring (`~/.claude/settings.json`, not in the repo)
+- Isolation: `host/bin` and `host/libexec` run outside the sandbox (hooks, status line, `excludedCommands`), so they are sandbox `denyWrite` and Edit-ask. Docker commands ask (the `docker` group is root-equivalent). Git and `gh` tokens are hidden from the sandbox, so `dci` is excluded. Unsandboxed retries ask; the sandbox fails closed.
 - `.claude/settings.json` allows `Agent(general-purpose)`; `Explore`, `Plan`, `claude`, `statusline-setup` and `claude-code-guide` are denied so they stay out of the prompt. `effortLevel: medium`; subagents default to Haiku (`CLAUDE_CODE_SUBAGENT_MODEL`).
 - Input-token settings: `MAX_THINKING_TOKENS=0`, `BASH_MAX_OUTPUT_LENGTH=5000`, `autoCompactEnabled` with `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40`, claude.ai MCP servers off.
 - `bin/statusline`: model + effort letter (L/M/H/XH/X), context %, Pro 5-hour and 7-day windows as `time left/window, unused %` (e.g. `Snn5.5M 3%ctx 4.8/5h 98%qta 5.2/7d 97%qta`); `Sonnet ` is shortened to `Snn`.

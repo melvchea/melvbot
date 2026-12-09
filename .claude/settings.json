@@ -1,9 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(docker exec melvbot *)",
-      "Bash(docker compose:*)",
-      "Bash(docker restart:*)",
       "Bash(git pull:*)",
       "Bash(git fetch:*)"
     ],
@@ -49,9 +46,6 @@
       "ListAgents"
     ],
     "ask": [
-      "Bash(rm:*)",
-      "Bash(rmdir:*)",
-      "Bash(unlink:*)",
       "Bash(git rm:*)",
       "Bash(git clean:*)",
       "Bash(find * -delete*)",
@@ -62,6 +56,11 @@
       "Bash(docker stop:*)",
       "Bash(docker rm:*)",
       "Bash(sudo:*)",
+      "Bash(docker exec melvbot *)",
+      "Bash(docker compose:*)",
+      "Bash(docker restart:*)",
+      "Edit(host/bin/**)",
+      "Edit(host/libexec/**)",
       "Agent(general-purpose)",
       "Edit(CLAUDE.md)",
       "Edit(.claude/**)",
