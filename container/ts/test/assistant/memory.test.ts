@@ -1,16 +1,30 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-
 
 import { cliCmdLabel } from "../../src/assistant/custom_tools.js";
 import { recallMissFlag } from "../../src/assistant/turn.js";
-import { selectNoteForInjection, untrustedSource } from "../../src/assistant/recall.js";
+import { rankNotes, selectNoteForInjection, untrustedSource } from "../../src/assistant/recall.js";
+import { refreshNoteFts } from "../../src/assistant/recall_index.js";
 import { assertSheetHeaders } from "../../src/sheet/sheets.js";
 
 test("selectNoteForInjection returns only the top note and gates weak scores", () => {
   assert.equal(selectNoteForInjection([{ slug: "a", score: 3 }, { slug: "b", score: 2.9 }])?.slug, "a");
   assert.equal(selectNoteForInjection([{ slug: "a", score: 0.01 }]), null);
   assert.equal(selectNoteForInjection([]), null);
+});
+
+test("note ranking ignores filler words, so `what` alone never picks a note", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "recall-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dbPath = join(dir, "conversation.db");
+  writeFileSync(dbPath, "");
+  const note = (slug: string, body: string) => ({ slug, title: slug, useWhen: "", tags: [], body });
+  const notes = [note("frameworks", "what to pick"), note("trip", "Kiyomizudera visit"), note("bank", "savings"), note("phone", "plan")];
+  refreshNoteFts(notes, dbPath);
+  assert.deepEqual(rankNotes("what is kiyomizudera known for?", notes, dbPath).map((entry) => entry.slug), ["trip"]);
 });
 
 test("cliCmdLabel keeps the note slug but never free text, and recallMissFlag still sees `note get <slug>`", () => {

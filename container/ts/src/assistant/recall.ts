@@ -20,9 +20,15 @@ export type RankableNote = {
 
 export type RankedNote = { slug: string; score: number };
 
-/** Lowercase alphanumeric tokens; stemming is left to the FTS5 porter tokenizer. */
+/** Question and function words: one rare in the Notes (e.g. "what") would otherwise outrank the real subject. */
+const STOP_WORDS = new Set(
+  ("about and any are can could does did for from has have here how please should tell that the there " +
+    "this was were what when where which who why will with would you your").split(" "),
+);
+
+/** Lowercase alphanumeric tokens without filler words; stemming is left to the FTS5 porter tokenizer. */
 export function noteTokens(text: string): string[] {
-  return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2))];
+  return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2 && !STOP_WORDS.has(token)))];
 }
 
 export function rankNotes(query: string, notes: readonly RankableNote[], dbPath?: string): RankedNote[] {
