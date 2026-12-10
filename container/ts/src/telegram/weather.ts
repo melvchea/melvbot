@@ -1,4 +1,4 @@
-import { readSharedLocation, type SharedLocation } from "./weather_message.js";
+import { readSharedLocation, writeSharedLocation, type SharedLocation } from "./weather_message.js";
 
 const FORECAST_24H =
   "https://api.data.gov.sg/v1/environment/24-hour-weather-forecast";
@@ -596,13 +596,13 @@ function isInSingapore({ latitude, longitude }: SharedLocation): boolean {
   return latitude >= 1.15 && latitude <= 1.48 && longitude >= 103.6 && longitude <= 104.1;
 }
 
-async function fetchOpenMeteo<T>(url: string): Promise<T> {
+async function fetchJsonUrl<T>(url: string): Promise<T> {
   const response = await fetch(url, {
     headers: { "user-agent": USER_AGENT },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) {
-    throw new Error(`Open-Meteo fetch failed: ${response.status}`);
+    throw new Error(`Weather fetch failed: ${response.status}`);
   }
   return (await response.json()) as T;
 }
@@ -624,15 +624,54 @@ type LocalForecast = {
   hourly: HourlyOutlook;
 };
 
+type Place = { name: string; latitude: number; longitude: number; population?: number };
+
+/** Saves a typed place as the weather location; false when it is not a known place. `strict` is for bare replies. */
+export async function setPlaceByName(query: string, strict = false): Promise<boolean> {
+  const found = await fetchJsonUrl<{ results?: Place[] }>(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en`,
+  );
+  const place = found.results?.[0];
+  if (!place || (strict && (place.name.toLowerCase() !== query.toLowerCase() || (place.population ?? 0) < 1000))) {
+    return false;
+  }
+  writeSharedLocation(place);
+  return true;
+}
+
+const SMALL_TALK = /^(?:thanks|thank you|thx|ok|okay|yes|no|nice|good|great|cool|wow|why|hot|cold|rain)$/i;
+
+/** A reply to a weather message that is just a place name sets the location. */
+export async function setPlaceFromReply(text: string): Promise<boolean> {
+  const query = text.trim();
+  if (!/^\p{L}[\p{L} .'’-]{1,39}$/u.test(query) || query.split(/\s+/).length > 4 || SMALL_TALK.test(query)) {
+    return false;
+  }
+  return setPlaceByName(query, true);
+}
+
+/** Town or city of a shared pin, from OpenStreetMap; undefined when unknown or unreachable. */
+async function reversePlaceName({ latitude, longitude }: SharedLocation): Promise<string | undefined> {
+  try {
+    const found = await fetchJsonUrl<{ name?: string; address?: Record<string, string> }>(
+      `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=jsonv2&zoom=10&accept-language=en`,
+    );
+    const at = found.address ?? {};
+    return at.city ?? at.town ?? at.village ?? at.municipality ?? at.county ?? (found.name || undefined);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Outside Singapore, NEA has nothing: Open-Meteo at the shared location. */
 async function formatLocalWeather(location: SharedLocation, now: Date, cronLayout: boolean): Promise<string> {
   const at = `latitude=${location.latitude}&longitude=${location.longitude}`;
   const [forecast, air] = await Promise.all([
-    fetchOpenMeteo<LocalForecast>(
+    fetchJsonUrl<LocalForecast>(
       `https://api.open-meteo.com/v1/forecast?${at}&current=temperature_2m,weather_code,wind_direction_10m` +
         "&hourly=precipitation_probability,weather_code&forecast_hours=6&timezone=auto&timeformat=unixtime",
     ),
-    fetchOpenMeteo<{ current?: { pm2_5?: number | null } }>(
+    fetchJsonUrl<{ current?: { pm2_5?: number | null } }>(
       `https://air-quality-api.open-meteo.com/v1/air-quality?${at}&current=pm2_5`,
     ).catch(() => null),
   ]);
@@ -656,7 +695,7 @@ async function formatLocalWeather(location: SharedLocation, now: Date, cronLayou
   const bullet = `${conditions} in ${hourWindow(ROUTINE_HOURS)} (${odds}), ${Math.round(current.temperature_2m)}°C` +
     renderWindClause([current.wind_direction_10m]) + airClause;
   const parts = sgtParts(now);
-  const title = `Local Weather ${formatCronWeatherDate(now)} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
+  const title = `${location.name ?? "Local"} Weather ${formatCronWeatherDate(now)} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
   const localHour = new Date(now.getTime() + forecast.utc_offset_seconds * 1000).getUTCHours();
   return cronLayout ? `${title}\n\n${conditionIcon(conditions, localHour)} ${bullet}` : `🌤️ ${title}\n${bullet}`;
 }
@@ -677,6 +716,13 @@ export async function formatWeatherMessage(
   const now = options.now ?? new Date();
   const location = options.location === undefined ? readSharedLocation() : options.location;
   if (location && !isInSingapore(location)) {
+    if (!location.name && options.location === undefined) {
+      const name = await reversePlaceName(location);
+      if (name) {
+        location.name = name;
+        writeSharedLocation(location);
+      }
+    }
     return formatLocalWeather(location, now, options.cronLayout ?? false);
   }
   const live = options.forecast === undefined;

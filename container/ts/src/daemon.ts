@@ -10,8 +10,8 @@ import { helpText, isBuiltinCommand, parseCommaCommand, resolveCommaBind } from 
 import { logIntercept } from "./telegram/intercept_log.js";
 import { statusText } from "./telegram/status.js";
 import { dispatchProseIntercept, isConfirmYes } from "./telegram/prose_intercept.js";
-import { formatWeatherMessage } from "./telegram/weather.js";
-import { deleteQuotedStaleWeather, writeSharedLocation } from "./telegram/weather_message.js";
+import { formatWeatherMessage, setPlaceFromReply } from "./telegram/weather.js";
+import { deleteQuotedStaleWeather, isWeatherMessage, writeSharedLocation } from "./telegram/weather_message.js";
 import { sendEphemeral } from "./telegram/ephemeral.js";
 import { attachedImageMime, dispatchImageCaption, isImageActionRequest, readImageForTurn } from "./telegram/image_caption.js";
 import { attachedVideo, dispatchVideoCaption } from "./telegram/video_caption.js";
@@ -745,6 +745,16 @@ export async function handleIncoming(api: TelegramApi, msg: TelegramMessage): Pr
     writeSharedLocation(msg.location);
     await api.sendMessage(msg.chat.id, await formatWeatherMessage({ cronLayout: true }));
     return;
+  }
+  if (msg.text && isWeatherMessage(msg.reply_to_message?.text ?? "")) {
+    const set = await setPlaceFromReply(msg.text).catch((error) => {
+      console.error("set weather place failed", error);
+      return false;
+    });
+    if (set) {
+      await api.sendMessage(msg.chat.id, await formatWeatherMessage({ cronLayout: true }));
+      return;
+    }
   }
   const incomingVoice = Boolean(msg.voice);
   const text = await resolveIncomingText(api, msg);

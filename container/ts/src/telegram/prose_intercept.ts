@@ -5,7 +5,7 @@ import { attachedImageMime } from "./image_caption.js";
 import { soleNonemptyLineStripped } from "./prose_line.js";
 import { noteListReply, parseNoteListDirective } from "../note/note_prose.js";
 import { parseSheetListDirective, sheetListReply } from "../sheet/sheet_prose.js";
-import { formatWeatherMessage } from "./weather.js";
+import { formatWeatherMessage, setPlaceByName } from "./weather.js";
 import { matchOcrProse } from "./ocr_prose.js";
 import { logIntercept, withTimeout } from "./intercept_log.js";
 import type { LinkListMessage } from "./link_list.js";
@@ -29,12 +29,17 @@ async function sendSheetRich(api: TelegramApi, chatId: number, body: string): Pr
   await deliverSegments(api, chatId, body, null);
 }
 
-export function matchWeather(line: string): "here" | "singapore" | null {
+export function matchWeather(line: string): "here" | "singapore" | { place: string } | null {
   const text = line.toLowerCase().replace(/[\s?!.]+$/, "");
-  if (text === "singapore weather" || text === "weather in singapore") {
+  if (text === "singapore weather") {
     return "singapore";
   }
-  return /^(?:weather|afternoon weather|what(?:'|’)?s the weather)$/.test(text) ? "here" : null;
+  if (/^(?:weather|afternoon weather|what(?:'|’)?s the weather)$/.test(text)) {
+    return "here";
+  }
+  // "weather in <place>" saves that place; unknown names fall through to Claude.
+  const place = /^weather in (\p{L}[\p{L} .'’-]{1,39})$/u.exec(text)?.[1];
+  return place && !place.startsWith("the ") && place.split(/\s+/).length <= 4 ? { place } : null;
 }
 
 /** A bare yes/ok/y/confirm (any case, trailing punctuation): answers a pending confirmation without a Claude call. */
@@ -157,6 +162,9 @@ const INTERCEPTS: Intercept[] = [
   }),
   entry("weather", "line", matchWeather, async ({ api, chatId, state }, ask) => {
     state.name = "weather";
+    if (typeof ask === "object" && !(await withTimeout(setPlaceByName(ask.place), EXTERNAL_MS, "weather"))) {
+      return false;
+    }
     const options = ask === "singapore" ? { location: null } : {};
     await api.sendMessage(chatId, await withTimeout(formatWeatherMessage({ ...options, cronLayout: true }), EXTERNAL_MS, "weather"));
     return true;

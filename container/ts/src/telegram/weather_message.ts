@@ -24,7 +24,7 @@ export function dcaMessageStatePath(): string {
   return path.join(path.dirname(weatherMessageStatePath()), "dca-message.json");
 }
 
-export type SharedLocation = { latitude: number; longitude: number };
+export type SharedLocation = { latitude: number; longitude: number; name?: string };
 
 export function sharedLocationPath(): string {
   return path.join(path.dirname(weatherMessageStatePath()), "location.json");
@@ -33,9 +33,15 @@ export function sharedLocationPath(): string {
 /** Rounded to about 1 km: enough for weather, and all that is stored or sent to Open-Meteo. */
 export function writeSharedLocation(location: SharedLocation, filePath = sharedLocationPath()): void {
   const round = (value: number) => Math.round(value * 100) / 100;
+  const latitude = round(location.latitude);
+  const longitude = round(location.longitude);
+  // Pins and live updates carry no name: keep the known one while the rounded spot is unchanged.
+  const previous = readSharedLocation(filePath);
+  const name =
+    location.name ?? (previous?.latitude === latitude && previous.longitude === longitude ? previous.name : undefined);
   mkdirSync(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ latitude: round(location.latitude), longitude: round(location.longitude) }));
+  writeFileSync(tmp, JSON.stringify({ latitude, longitude, name }));
   renameSync(tmp, filePath);
 }
 
@@ -132,6 +138,11 @@ export async function publishWeatherMessage(
   await publishReplacingMessage(api, chatId, text, filePath);
 }
 
+/** True for a sent weather message: "[🌤️ ]<Place> Weather Ddd D Mon HH:MM". */
+export function isWeatherMessage(text: string): boolean {
+  return /^[^\n]{1,80} Weather \w{3} \d{1,2} \w{3} \d{2}:\d{2}/.test(text);
+}
+
 export async function deleteQuotedStaleWeather(
   api: Pick<WeatherPublishApi, "deleteMessage">,
   chatId: number,
@@ -140,8 +151,7 @@ export async function deleteQuotedStaleWeather(
 ): Promise<void> {
   const messageId = reply?.message_id;
   const text = reply?.text ?? "";
-  const quotedWeather = /^(?:🌤️ )?(?:Singapore|Local) Weather /.test(text);
-  if (messageId === undefined || !quotedWeather) {
+  if (messageId === undefined || !isWeatherMessage(text)) {
     return;
   }
   const current = readWeatherMessageRef(filePath);

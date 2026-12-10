@@ -9,6 +9,8 @@ import {
 
 import { formatWeatherMessage, renderWeatherBullet, renderWindClause, shouldSendWeather } from "../src/telegram/weather.js";
 import { matchWeather } from "../src/telegram/prose_intercept.js";
+import { setPlaceFromReply } from "../src/telegram/weather.js";
+import { isWeatherMessage, readSharedLocation, writeSharedLocation } from "../src/telegram/weather_message.js";
 import { tempDir } from "./helpers/temp.js";
 
 test("morning update deletes every message of the prior run and records the new ones", async () => {
@@ -85,5 +87,24 @@ test("a shared location outside Singapore gets local Open-Meteo weather", async 
 test("typed weather asks are intercepted, other places are not", () => {
   assert.equal(matchWeather("What's the weather?"), "here");
   assert.equal(matchWeather("singapore weather"), "singapore");
-  assert.equal(matchWeather("weather in Tokyo"), null);
+  assert.deepEqual(matchWeather("weather in Tokyo"), { place: "tokyo" });
+  assert.equal(matchWeather("weather in the afternoon"), null);
+});
+
+test("a replied place is saved and its name survives a nameless pin", async (t) => {
+  const before = process.env.MELVBOT_CONFIG_DIR;
+  process.env.MELVBOT_CONFIG_DIR = tempDir("place-");
+  t.after(() => {
+    if (before === undefined) delete process.env.MELVBOT_CONFIG_DIR;
+    else process.env.MELVBOT_CONFIG_DIR = before;
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ results: [{ name: "Kyoto", latitude: 35.0212, longitude: 135.7556, population: 1_400_000 }] }),
+  );
+  assert.equal(await setPlaceFromReply("thanks"), false);
+  assert.equal(await setPlaceFromReply("Kyot"), false);
+  assert.equal(await setPlaceFromReply("kyoto"), true);
+  writeSharedLocation({ latitude: 35.0212, longitude: 135.7556 });
+  assert.deepEqual(readSharedLocation(), { latitude: 35.02, longitude: 135.76, name: "Kyoto" });
+  assert.equal(isWeatherMessage("Kyoto Weather Thu 10 Dec 08:00"), true);
 });
