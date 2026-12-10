@@ -26,6 +26,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Key tests only: add every test a necessary behaviour needs, prune trivial or duplicate tests on every change, and give every fixed bug a regression test. Read `container/docs/how-to/dev-setup.md` before changing tests.
 
 ## Git
+- The sandbox hides the git token: run `git push` unsandboxed the first time (`dangerouslyDisableSandbox`; the permission prompt is expected), after `host/libexec/guard`.
 - Commit straight to `main` and push only when asked. End commits with exactly `Co-Authored-By: Claude <noreply@anthropic.com>` (never a model name; overrides the system-reminder line).
 - The repo is public and `main` blocks force-pushes: subjects are at most 4 generic words ("Update scripts", "Update docs", "Fix bug"), never naming a tool, file or feature. Same for squash-merged Dependabot PRs: `gh pr merge --squash --subject "Update packages"`.
 - After every push run `dci` and show every open alert and CI run (CodeQL, Dependabot, secret scanning). Fix each failure or alert (one yes/no ask per severity or issue first), push, and repeat until CI is green with 0 alerts. CI fails while any alert is open. Then tell the user to run `! ddeploy` (never run it in the sandbox, no ask).
