@@ -37,6 +37,13 @@ test("web answer stages a Save offer without writing; no offer for house-rules o
   assert.match(footer?.text ?? "", /\(web\): Use DCS\./);
 });
 
+test("the tag names the Note the answer cites, not the recalled one", () => {
+  const input = { chatKey: "telegram:3", prompt: "q", answer: "No. (nagoya-dec-2026 Note, updated 10 Dec)", noteSlug: "family-eat", noteLoaded: false, usedWeb: false, wroteNote: false };
+  const deps = { noteSlugs: () => ["family-eat", "nagoya-dec-2026"] };
+  assert.equal(noteFooter(input, deps)?.text, "📎 nagoya-dec-2026");
+  assert.equal(noteFooter({ ...input, answer: "See the Note." }, deps)?.text, "📎 family-eat");
+});
+
 test("bare web checks the replied-to message, else the last question; other text is left alone", () => {
   assert.deepEqual(bareWebPrompt("telegram:9", "web", ""), { prompt: "" });
   rememberQuestion("telegram:9", "web: card rates");

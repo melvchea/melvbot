@@ -73,6 +73,16 @@ export function webSaveText(answer: string, now = new Date()): string {
 
 export type FooterInput = { chatKey: string; prompt: string; answer: string; noteSlug: string | null; noteLoaded: boolean; usedWeb: boolean; wroteNote: boolean };
 
+/** The Note the answer itself cites ("<slug> Note"), which beats the auto-recalled pick; the pick wins when it is among them. */
+function citedSlug(answer: string, picked: string | null, noteSlugs: () => string[]): string | null {
+  const mentions = [...answer.matchAll(/([a-z0-9-]+) Note\b/g)].map((match) => match[1]);
+  if (mentions.length === 0 || (picked !== null && mentions.includes(picked))) {
+    return picked;
+  }
+  const known = noteSlugs();
+  return mentions.find((slug) => known.includes(slug)) ?? picked;
+}
+
 const BARE_WEB_RE = /^\s*(?:web|(?:check|search) (?:the )?web)\s*[.?!]*\s*$/i;
 const lastAsked = new Map<string, string>();
 
@@ -111,8 +121,10 @@ export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text
  * Code-rendered message under a reply that used a Note. After a web answer it carries the exact line a
  * Save tap would write; for a self-recalled Note it names it, with a Search web button.
  */
-export function noteFooter(input: FooterInput): NoteFooter | null {
-  const { chatKey, noteSlug, usedWeb } = input;
+export function noteFooter(input: FooterInput, deps: NoteSessionDeps = {}): NoteFooter | null {
+  const { chatKey, usedWeb } = input;
+  const noteSlugs = deps.noteSlugs ?? (() => Object.keys(loadNotesToml()));
+  const noteSlug = input.noteLoaded ? input.noteSlug : citedSlug(input.answer, input.noteSlug, noteSlugs);
   // A loaded note already has its banner: only the web mark and Save offer remain.
   const label = noteSlug && !input.noteLoaded ? `📎 ${noteSlug}` : "";
   const plain = label ? { text: label } : null;
