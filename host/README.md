@@ -42,7 +42,7 @@ Launch an ad-hoc Haiku 5.5 medium agent (`Agent` with `subagent_type: general-pu
 - Before re-reviewing Telegram memory, recall or prompt-cache cost, read "Reviewed, no action" in `container/docs/how-to/performance.md`.
 
 ## Claude Code wiring (`~/.claude/settings.json`, not in the repo)
-- Isolation: `host/bin` and `host/libexec` run outside the sandbox (hooks, status line, `excludedCommands`), so they are sandbox `denyWrite` and Edit-ask. Docker commands ask (the `docker` group is root-equivalent). Git and `gh` tokens are hidden from the sandbox, so `dci` is excluded. Unsandboxed retries ask; the sandbox fails closed.
+- Isolation: `host/bin` and `host/libexec` run outside the sandbox (hooks, status line, `excludedCommands`), so they are sandbox `denyWrite` and Edit-ask; so are `container/scripts` and `container/deploy`, which systemd runs or installs as root. Bot tokens under `melvbot-data/config` are hidden from Claude. Docker commands ask (the `docker` group is root-equivalent). Git and `gh` tokens are hidden from the sandbox, so `dci` is excluded. Unsandboxed retries ask; the sandbox fails closed.
 - `.claude/settings.json` allows `Agent(general-purpose)`; `Explore`, `Plan`, `claude`, `statusline-setup` and `claude-code-guide` are denied so they stay out of the prompt. `effortLevel: medium`; subagents default to Haiku (`CLAUDE_CODE_SUBAGENT_MODEL`).
 - Input-token settings: `MAX_THINKING_TOKENS=0`, `BASH_MAX_OUTPUT_LENGTH=5000`, `autoCompactEnabled` with `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=40`, claude.ai MCP servers off.
 - `bin/statusline`: model + effort letter (L/M/H/XH/X), context %, Pro 5-hour and 7-day windows as `time left/window, unused %` (e.g. `Snn5.5M 3%ctx 4.8/5h 98%qta 5.2/7d 97%qta`); `Sonnet ` is shortened to `Snn`.

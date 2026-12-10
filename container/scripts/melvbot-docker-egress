@@ -61,6 +61,7 @@ class ParsedRule:
     ctstate: str | None
     comment: str | None
     jump: str | None
+    dst: str | None
 
 
 def tools_from_env(environ: Mapping[str, str] | None = None) -> Tools:
@@ -80,12 +81,21 @@ def _split_cmd(command: str) -> list[str]:
     return parts
 
 
-def managed_append_lines() -> tuple[str, ...]:
+# Private, CGNAT, link-local and cloud metadata ranges, never reachable from containers.
+BLOCKED_V4 = ("10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16")
+BLOCKED_V6 = ("fc00::/7", "fe80::/10")
+
+
+def managed_append_lines(blocked: Sequence[str] = BLOCKED_V4) -> tuple[str, ...]:
     rules = [
         f"-A {CHAIN} -m conntrack --ctstate RELATED,ESTABLISHED "
         f"-m comment --comment {COMMENT} -j ACCEPT",
     ]
     for iface in BRIDGE_IFACES:
+        rules.extend(
+            f"-A {CHAIN} -d {net} -i {iface} -m comment --comment {COMMENT} -j DROP"
+            for net in blocked
+        )
         rules.extend(
             f"-A {CHAIN} -i {iface} -p tcp --dport {port} "
             f"-m comment --comment {COMMENT} -j ACCEPT"
@@ -100,8 +110,8 @@ def restore_payload(append_lines: Sequence[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def apply_restore_payload() -> str:
-    return restore_payload(managed_append_lines())
+def apply_restore_payload(blocked: Sequence[str] = BLOCKED_V4) -> str:
+    return restore_payload(managed_append_lines(blocked))
 
 
 def flush_restore_payload() -> str:
@@ -121,11 +131,16 @@ def parse_append_rule(line: str) -> ParsedRule | None:
     ctstate: str | None = None
     comment: str | None = None
     jump: str | None = None
+    dst: str | None = None
     index = 2
     while index < len(tokens):
         token = tokens[index]
         if token == "-i" and index + 1 < len(tokens):
             iface = tokens[index + 1]
+            index += 2
+            continue
+        if token == "-d" and index + 1 < len(tokens):
+            dst = tokens[index + 1]
             index += 2
             continue
         if token == "-p" and index + 1 < len(tokens):
@@ -159,11 +174,12 @@ def parse_append_rule(line: str) -> ParsedRule | None:
         ctstate=ctstate,
         comment=comment,
         jump=jump,
+        dst=dst,
     )
 
 
-def managed_parsed_rules() -> tuple[ParsedRule, ...]:
-    parsed = tuple(parse_append_rule(line) for line in managed_append_lines())
+def managed_parsed_rules(blocked: Sequence[str]) -> tuple[ParsedRule, ...]:
+    parsed = tuple(parse_append_rule(line) for line in managed_append_lines(blocked))
     if any(item is None for item in parsed):
         raise HelperError("internal managed rule failed to parse")
     return tuple(item for item in parsed if item is not None)
@@ -191,7 +207,8 @@ def classify_append_lines(appends: list[str]) -> str:
         if rule is None or rule.comment != COMMENT:
             return "foreign"
         parsed.append(rule)
-    if tuple(parsed) == managed_parsed_rules():
+    # The empty tuple is the earlier rule set without blocked ranges, so apply can upgrade it.
+    if any(tuple(parsed) == managed_parsed_rules(b) for b in (BLOCKED_V4, BLOCKED_V6, ())):
         return "managed"
     return "foreign"
 
@@ -289,10 +306,9 @@ def inspect_families(tools: Tools) -> tuple[list[str], list[str] | None]:
 
 def cmd_apply(tools: Tools) -> int:
     _ipv4, ipv6 = inspect_families(tools)
-    payload = apply_restore_payload()
-    run_restore(tools.iptables_restore, payload)
+    run_restore(tools.iptables_restore, apply_restore_payload())
     if ipv6 is not None:
-        run_restore(tools.ip6tables_restore, payload)
+        run_restore(tools.ip6tables_restore, apply_restore_payload(BLOCKED_V6))
     return 0
 
 

@@ -1,6 +1,7 @@
 /**
  * Updates are handled only for the configured private home chat.
- * An empty or non-numeric id fails closed: nothing is handled.
+ * Private chats have positive ids; groups are negative, where any member could command the bot.
+ * An empty, non-numeric or non-positive id fails closed: nothing is handled.
  */
 export function configuredHomeChatId(
   env: NodeJS.ProcessEnv = process.env,
@@ -10,11 +11,11 @@ export function configuredHomeChatId(
     env.TELEGRAM_CHAT_ID ??
     ""
   ).trim();
-  if (!/^-?\d+$/.test(raw)) {
+  if (!/^\d+$/.test(raw)) {
     return null;
   }
   const id = Number(raw);
-  return Number.isSafeInteger(id) ? id : null;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 export function isHomeChat(
