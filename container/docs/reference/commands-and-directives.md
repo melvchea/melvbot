@@ -21,7 +21,7 @@ An unknown comma word replies `Unknown command ,word`; the old `,usage`, `,image
 
 Whole-message phrasings (trailing `.!?` is fine):
 
-- **Weather:** `weather`, `singapore weather`, `afternoon weather`, `what's the weather`; to set the location, type `weather in <place>`, reply to a weather message with a place name, or share a Telegram location or live location (NEA in Singapore, Open-Meteo elsewhere, place name in the title)
+- **Weather:** `weather`, `singapore weather`, `afternoon weather`, `what's the weather`; to set the location, type `weather in <place>` or `set weather <place>`, reply to a weather message with a place name, or share a Telegram location or live location (NEA in Singapore, Open-Meteo elsewhere, place name in the title)
 - **Calendar:** `calendar`, `what's on today|tomorrow|this week`, `schedule tomorrow`
 - **Tasks:** `tasks`, `my to-do list`
 - **Reminders:** `reminders`, `what reminders do I have` (Recurring jobs, Upcoming 7 days incl. family calendar, Tasks)

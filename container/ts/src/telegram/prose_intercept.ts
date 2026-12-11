@@ -37,8 +37,8 @@ export function matchWeather(line: string): "here" | "singapore" | { place: stri
   if (/^(?:weather|afternoon weather|what(?:'|’)?s the weather)$/.test(text)) {
     return "here";
   }
-  // "weather in <place>" saves that place; unknown names fall through to Claude.
-  const place = /^weather in (\p{L}[\p{L} .'’-]{1,39})$/u.exec(text)?.[1];
+  // "weather in <place>" and "set weather <place>" save that place; unknown names fall through to Claude.
+  const place = /^(?:weather in|set weather(?: in| to)?) (\p{L}[\p{L} .'’-]{1,39})$/u.exec(text)?.[1];
   return place && !place.startsWith("the ") && place.split(/\s+/).length <= 4 ? { place } : null;
 }
 

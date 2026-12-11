@@ -88,6 +88,8 @@ test("typed weather asks are intercepted, other places are not", () => {
   assert.equal(matchWeather("What's the weather?"), "here");
   assert.equal(matchWeather("singapore weather"), "singapore");
   assert.deepEqual(matchWeather("weather in Tokyo"), { place: "tokyo" });
+  assert.deepEqual(matchWeather("set weather fukui"), { place: "fukui" });
+  assert.deepEqual(matchWeather("Set weather to Fukui"), { place: "fukui" });
   assert.equal(matchWeather("weather in the afternoon"), null);
 });
 

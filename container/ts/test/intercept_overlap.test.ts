@@ -24,7 +24,7 @@ test("each table message is claimed by exactly the expected handler", () => {
 });
 
 test("polite filler and word order do not defeat an intercept; explain-style questions still reach Claude", async () => {
-  for (const text of ["could you ocr this", "list notes pls"]) {
+  for (const text of ["could you ocr this", "list notes pls", "set weather fukui"]) {
     assert.equal(await wouldDispatchProseIntercept(text), true, text);
   }
   for (const text of ["can you explain the weather in Tokyo?", "please", "hey there", "thanks"]) {

@@ -6,7 +6,7 @@ always: false
 
 # Singapore weather
 
-A sole line such as `singapore weather`, `what's the weather` or `weather in <place>` is answered in code and is not an agent turn. Weather follows the user's last set location (`weather in <place>`, a place-name reply to a weather message, or a shared pin or live location): NEA in Singapore, Open-Meteo elsewhere; `singapore weather` is always NEA. Never web search for a live forecast.
+A sole line such as `singapore weather`, `what's the weather`, `weather in <place>` or `set weather <place>` is answered in code and is not an agent turn. Weather follows the user's last set location (`weather in <place>`, `set weather <place>`, a place-name reply to a weather message, or a shared pin or live location): NEA in Singapore, Open-Meteo elsewhere; `singapore weather` is always NEA. Never web search for a live forecast.
 
 Schedule: morning and afternoon NEA still go out on the morning update and afternoon weather timers.
 - Send every hour from 6am through 10pm SGT, whatever the rain or PM2.5.
