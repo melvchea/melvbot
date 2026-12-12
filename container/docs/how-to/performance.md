@@ -46,7 +46,7 @@ On a usage limit, expired login or overload, a live chat turn degrades to a read
 
 ## Host resources
 
-The **target** host is **1 vCPU / 4 GiB** RAM. `docker-compose.yml` requests `cpus: "1.0"`, `mem_limit: 3g` and `memswap_limit: 3g` (equal to the cap, so the container cannot page into host swap and stall on 1 vCPU). Idle RSS is about 55 MiB; a turn peaks near 220 MiB. Pid 1 is `node --max-old-space-size=384` with `MALLOC_ARENA_MAX=2` and single-thread ONNX/BLAS. `/tmp` is a 32m tmpfs; keep `TMPDIR` on a disk-backed path (entrypoint sets `/workspace/.melvbot-tmp`).
+The **target** host is **1 vCPU / 4 GiB** RAM. `docker-compose.yml` requests `cpus: "1.0"`, `mem_limit: 1g` and `memswap_limit: 1g` (equal to the cap, so the container cannot page into host swap and stall on 1 vCPU). Idle RSS is about 55 MiB; a turn peaks near 220 MiB. Pid 1 is `node --max-old-space-size=384` with `MALLOC_ARENA_MAX=2` and single-thread ONNX/BLAS. `/tmp` is a 32m tmpfs; keep `TMPDIR` on a disk-backed path (entrypoint sets `/workspace/.melvbot-tmp`).
 
 The runtime image has only `ca-certificates` on top of Node (no ffmpeg, git, ripgrep, procps or curl). Voice STT/TTS go through APIs that return OGG directly.
 

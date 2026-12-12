@@ -451,7 +451,7 @@ export async function runClaudeTurn(options: ClaudeTurnOptions): Promise<ClaudeT
 
 /** A failure before any output that a fresh process (with resume) may not repeat: dead live process, stall. */
 class RetryableTurnError extends Error {
-  constructor(readonly cause: unknown) {
+  constructor(override readonly cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause));
   }
 }

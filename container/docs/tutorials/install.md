@@ -4,7 +4,7 @@ Melvbot runs as one Docker container (`melvbot-ts:latest`) on a small Linux host
 
 ## 1. Secrets
 
-`scripts/install-melvbot-env.sh` creates `/etc/melvbot/melvbot.env` (root-owned, mode 600). Fill in:
+`container/scripts/install-melvbot-env.sh` creates `/etc/melvbot/melvbot.env` (root-owned, mode 600). Fill in:
 
 Required: `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token` on a logged-in machine), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. Optional keys (Groq, MiniMax, Kagi, Brave, Firecrawl, Bright Data, Google TTS) are described in [Environment variables](../reference/env-vars.md).
 
