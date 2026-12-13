@@ -37,6 +37,13 @@ test("web answer stages a Save offer without writing; no offer for house-rules o
   assert.match(footer?.text ?? "", /\(web\): Use DCS\./);
 });
 
+test("web answer on a recall-only Note gets the label but no Save offer; a cited one does", () => {
+  const base = { chatKey: "telegram:43", prompt: "q", answer: "Sand art is seasonal.", noteSlug: "jin-pin-tang-order", noteLoaded: false, usedWeb: true, wroteNote: false };
+  const deps = { noteSlugs: () => ["jin-pin-tang-order"] };
+  assert.deepEqual(noteFooter(base, deps), { text: "📎 jin-pin-tang-order" });
+  assert.equal(noteFooter({ ...base, answer: "Seasonal. (jin-pin-tang-order Note)" }, deps)?.offer?.action, "offer_save");
+});
+
 test("the tag names the Note the answer cites, not the recalled one", () => {
   const input = { chatKey: "telegram:3", prompt: "q", answer: "No. (nagoya-dec-2026 Note, updated 10 Dec)", noteSlug: "family-eat", noteLoaded: false, usedWeb: false, wroteNote: false };
   const deps = { noteSlugs: () => ["family-eat", "nagoya-dec-2026"] };

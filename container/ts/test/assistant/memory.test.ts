@@ -27,6 +27,19 @@ test("note ranking ignores filler words, so `what` alone never picks a note", (t
   assert.deepEqual(rankNotes("what is kiyomizudera known for?", notes, dbPath).map((entry) => entry.slug), ["trip"]);
 });
 
+test("a Note recalled lately in the chat outranks a one-off keyword hit", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "recall-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dbPath = join(dir, "conversation.db");
+  writeFileSync(dbPath, "");
+  const note = (slug: string, body: string) => ({ slug, title: slug, useWhen: "", tags: [], body });
+  const notes = [note("trip", "Chirihama coast drive itinerary"), note("lunch-order", "chirihama chirihama chirihama sand sculptures chirihama"), note("bank", "savings")];
+  refreshNoteFts(notes, dbPath);
+  const query = "where are the sand sculptures in chirihama";
+  assert.equal(rankNotes(query, notes, dbPath)[0].slug, "lunch-order");
+  assert.equal(rankNotes(query, notes, dbPath, new Set(["trip"]))[0].slug, "trip");
+});
+
 test("cliCmdLabel keeps the note slug but never free text, and recallMissFlag still sees `note get <slug>`", () => {
   assert.equal(cliCmdLabel(["note", "get", "phone-buy"]), "note get phone-buy");
   assert.equal(cliCmdLabel(["note", "--json", "replace-text", "bank-save", "secret"]), "note replace-text bank-save");

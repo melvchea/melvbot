@@ -10,6 +10,10 @@ export const RECALL_SECOND_BODY_MAX_CHARS = 400;
 /** The runner-up is injected only when its score is at least this fraction of the best score. */
 export const RECALL_SECOND_MIN_RATIO = 0.6;
 const SLUG_MENTION_SCORE = 1_000;
+/** Added to a Note that already matched and was the recalled pick in this chat lately, so the active topic beats a one-off keyword hit. */
+export const RECENT_NOTE_BONUS = 3;
+/** Top two scores this close make the pick ambiguous: injected, but not tagged or offered a Save. */
+export const RECALL_AMBIGUOUS_RATIO = 0.8;
 
 export type RankableNote = {
   slug: string;
@@ -31,7 +35,7 @@ export function noteTokens(text: string): string[] {
   return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2 && !STOP_WORDS.has(token)))];
 }
 
-export function rankNotes(query: string, notes: readonly RankableNote[], dbPath?: string): RankedNote[] {
+export function rankNotes(query: string, notes: readonly RankableNote[], dbPath?: string, recent: ReadonlySet<string> = new Set()): RankedNote[] {
   const bm25 = ftsBm25Scores(query, dbPath);
   const lowered = query.toLowerCase();
   const ranked: RankedNote[] = [];
@@ -39,9 +43,9 @@ export function rankNotes(query: string, notes: readonly RankableNote[], dbPath?
     if (note.archived) {
       continue;
     }
-    const score = (bm25.get(note.slug) ?? 0) + (lowered.includes(note.slug) ? SLUG_MENTION_SCORE : 0);
-    if (score > 0) {
-      ranked.push({ slug: note.slug, score });
+    const base = (bm25.get(note.slug) ?? 0) + (lowered.includes(note.slug) ? SLUG_MENTION_SCORE : 0);
+    if (base > 0) {
+      ranked.push({ slug: note.slug, score: base + (recent.has(note.slug) ? RECENT_NOTE_BONUS : 0) });
     }
   }
   ranked.sort((left, right) => right.score - left.score || left.slug.localeCompare(right.slug));
@@ -131,15 +135,15 @@ export function untrustedSource(tags: string[]): "forwarded" | "web" | null {
 }
 
 /** `slug`/`score` = the top-ranked pick (logged in turn_log even when its body was not injected). */
-export type RecallResult = { text: string; key: string | null; slug: string | null; score: number | null };
+export type RecallResult = { text: string; key: string | null; slug: string | null; score: number | null; ambiguous?: boolean };
 
 export const NO_RECALL: RecallResult = { text: "", key: null, slug: null, score: null };
 
 /** Injects the best-matching Note (plus a close runner-up) so recall does not depend on the model calling `note get`. */
-export async function recallPrefix(query: string, dbPath?: string, loadedSlug: string | null = null): Promise<RecallResult> {
+export async function recallPrefix(query: string, dbPath?: string, loadedSlug: string | null = null, recent: ReadonlySet<string> = new Set()): Promise<RecallResult> {
   const notes = await noteIndexForRecall(dbPath);
   // A loaded Note replaces ranking: it is the only one injected, with the full budget.
-  const picks = loadedSlug !== null ? [{ slug: loadedSlug, score: 0 }] : selectNotesForInjection(rankNotes(query, notes, dbPath));
+  const picks = loadedSlug !== null ? [{ slug: loadedSlug, score: 0 }] : selectNotesForInjection(rankNotes(query, notes, dbPath, recent));
   const blocks: string[] = [];
   const keys: string[] = [];
   const total = RECALL_BODY_MAX_CHARS;
@@ -161,10 +165,11 @@ export async function recallPrefix(query: string, dbPath?: string, loadedSlug: s
     keys.push(`${pick.slug}@${note.updatedAt}`);
   }
   const top = picks[0];
+  const ambiguous = loadedSlug === null && picks.length === 2 && picks[1].score >= picks[0].score * RECALL_AMBIGUOUS_RATIO;
   const slug = top?.slug ?? null;
   const score = top?.score ?? null;
   if (blocks.length === 0) {
     return { ...NO_RECALL, slug, score };
   }
-  return { text: blocks.join("\n"), key: keys.join("|"), slug, score };
+  return { text: blocks.join("\n"), key: keys.join("|"), slug, score, ambiguous };
 }

@@ -732,6 +732,20 @@ export type TurnLogEntry = {
   model?: string | null;
 };
 
+/** Notes recalled at least twice in this chat in the last `hours`: the active topic, used to break ties in recall ranking. */
+export function recentRecallSlugs(chatKey: string, hours = 3, dbPath = conversationDbPath(), now = new Date()): Set<string> {
+  const db = openDb(dbPath);
+  try {
+    const since = new Date(now.getTime() - hours * MS_PER_HOUR).toISOString();
+    const rows = db
+      .prepare("SELECT recall_slug FROM turn_log WHERE chat_key = ? AND created_at >= ? AND recall_slug IS NOT NULL GROUP BY recall_slug HAVING COUNT(*) >= 2")
+      .all(chatKey, since) as { recall_slug: string }[];
+    return new Set(rows.map((row) => row.recall_slug));
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * One row per assistant turn (messages that got past the non-LLM intercepts), with the prompt
  * text, so recurring requests can be reviewed and turned into intercepts (`melvbot turns`).

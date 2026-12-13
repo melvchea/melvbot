@@ -9,6 +9,7 @@ import {
   lastUserPromptIsIdle,
   latestEpisode,
   PROMPT_IDLE_MINUTES,
+  recentRecallSlugs,
   recordTurn,
   saveEpisode,
   type NewMessage,
@@ -217,7 +218,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
   }
   const [prefetch, recall, system, rulePrefetch] = await Promise.all([
     webPrefetchPromise,
-    useRecall ? recallPrefix(options.prompt, dbPath, loadedSlug) : Promise.resolve(NO_RECALL),
+    useRecall ? recallPrefix(options.prompt, dbPath, loadedSlug, options.chatKey !== null ? recentRecallSlugs(options.chatKey, 3, dbPath) : new Set()) : Promise.resolve(NO_RECALL),
     systemPromise,
     rulePrefetchPromise,
   ]);
@@ -409,7 +410,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     ms: Date.now() - startedAt,
     status,
     pendingConfirmation: outcome.pendingConfirmation,
-    noteSlug: loadedSlug ?? (recall.key !== null ? recall.slug : null),
+    noteSlug: loadedSlug ?? (recall.key !== null && !recall.ambiguous ? recall.slug : null),
     noteLoaded: loadedSlug !== null,
     usedWeb: prefetch !== null || outcome.toolNames.some((name) => /web_(search|fetch)/.test(name)),
     wroteNote: outcome.toolNames.some((name) => name.endsWith("offer_save")) || (outcome.cliCmds ?? []).some((cmd) => /^note (add|append-history|replace|prune)/.test(cmd)),

@@ -141,7 +141,9 @@ export function noteFooter(input: FooterInput, deps: NoteSessionDeps = {}): Note
   }
   const section = "## History";
   // Notes that steer behaviour never take web text from a button.
-  const guarded = NO_HISTORY_WRITE_SLUGS.has(noteSlug) || (PROCEDURE_NOTE_SLUGS as readonly string[]).includes(noteSlug);
+  // A recall-only pick (neither loaded nor cited by the answer) is a BM25 guess: label it, never offer to write to it.
+  const confirmed = input.noteLoaded || input.answer.includes(`${noteSlug} Note`);
+  const guarded = !confirmed || NO_HISTORY_WRITE_SLUGS.has(noteSlug) || (PROCEDURE_NOTE_SLUGS as readonly string[]).includes(noteSlug);
   const saveText = webSaveText(input.answer);
   if (guarded || input.wroteNote || offerDismissedRecently(noteSlug, section, hashOfferSavePayload(noteSlug, section, saveText))) {
     return plain;
