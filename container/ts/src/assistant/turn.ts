@@ -18,7 +18,7 @@ import { ClaudeUnavailableError, closeLiveSession, prewarmLiveSession, runClaude
 import { FALLBACK_NOTICE, runFallbackTurn } from "./fallback.js";
 import { wrapUntrustedImageText } from "../telegram/image_caption.js";
 import { sgtNowStamp } from "./now_stamp.js";
-import { NO_RECALL, recallPrefix } from "./recall.js";
+import { NO_RECALL, recallPrefix, taggablePick } from "./recall.js";
 import { prefetchRule, ruleTriggerSearches } from "./rule_prefetch.js";
 import { buildSystemPromptFrozen } from "./system_prompt.js";
 import { thinkTrigger } from "./think_trigger.js";
@@ -410,7 +410,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     ms: Date.now() - startedAt,
     status,
     pendingConfirmation: outcome.pendingConfirmation,
-    noteSlug: loadedSlug ?? (recall.key !== null && !recall.ambiguous ? recall.slug : null),
+    noteSlug: loadedSlug ?? taggablePick(recall),
     noteLoaded: loadedSlug !== null,
     usedWeb: prefetch !== null || outcome.toolNames.some((name) => /web_(search|fetch)/.test(name)),
     wroteNote: outcome.toolNames.some((name) => name.endsWith("offer_save")) || (outcome.cliCmds ?? []).some((cmd) => /^note (add|append-history|replace|prune)/.test(cmd)),

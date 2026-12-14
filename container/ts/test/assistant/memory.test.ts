@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { cliCmdLabel } from "../../src/assistant/custom_tools.js";
 import { recallMissFlag } from "../../src/assistant/turn.js";
-import { rankNotes, selectNoteForInjection, untrustedSource } from "../../src/assistant/recall.js";
+import { rankNotes, selectNoteForInjection, taggablePick, untrustedSource } from "../../src/assistant/recall.js";
 import { refreshNoteFts } from "../../src/assistant/recall_index.js";
 import { assertSheetHeaders } from "../../src/sheet/sheets.js";
 
@@ -14,6 +14,14 @@ test("selectNoteForInjection returns only the top note and gates weak scores", (
   assert.equal(selectNoteForInjection([{ slug: "a", score: 3 }, { slug: "b", score: 2.9 }])?.slug, "a");
   assert.equal(selectNoteForInjection([{ slug: "a", score: 0.01 }]), null);
   assert.equal(selectNoteForInjection([]), null);
+});
+
+test("taggablePick drops weak and ambiguous picks (Kyoto question tagged frontend-frameworks at 2.3)", () => {
+  const pick = { key: "a@1", slug: "a", score: 5 };
+  assert.equal(taggablePick(pick), "a");
+  assert.equal(taggablePick({ ...pick, score: 2.3 }), null);
+  assert.equal(taggablePick({ ...pick, ambiguous: true }), null);
+  assert.equal(taggablePick({ ...pick, key: null }), null);
 });
 
 test("note ranking ignores filler words, so `what` alone never picks a note", (t) => {

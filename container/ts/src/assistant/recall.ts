@@ -14,6 +14,13 @@ const SLUG_MENTION_SCORE = 1_000;
 export const RECENT_NOTE_BONUS = 3;
 /** Top two scores this close make the pick ambiguous: injected, but not tagged or offered a Save. */
 export const RECALL_AMBIGUOUS_RATIO = 0.8;
+/** A recalled pick below this score is injected but never tagged: turn_log shows wrong tags at 1.8-2.6 and right ones from 3. */
+export const RECALL_TAG_MIN_SCORE = 3;
+
+/** The slug a reply may be tagged with: the pick only when it is clear (not ambiguous) and strong enough. */
+export function taggablePick(recall: { key: string | null; slug: string | null; score: number | null; ambiguous?: boolean }): string | null {
+  return recall.key !== null && !recall.ambiguous && (recall.score ?? 0) >= RECALL_TAG_MIN_SCORE ? recall.slug : null;
+}
 
 export type RankableNote = {
   slug: string;
