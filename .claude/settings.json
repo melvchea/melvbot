@@ -13,6 +13,7 @@
       "Bash(env *)",
       "Bash(printenv*)",
       "Bash(export -p*)",
+      "Bash(rg * --pre*)",
       "Bash(docker exec melvbot env*)",
       "Bash(docker exec melvbot printenv*)",
       "Bash(docker inspect*)",
