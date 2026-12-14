@@ -146,6 +146,13 @@ test("sdk update steps get a HOME when systemd runs the script without one", asy
   });
 });
 
+test("sdk update deploys with --no-ci because the bump is uncommitted until after deploy", () => {
+  const src = readFileSync(path.join(scriptsDir, "daily-maint-claude-sdk.sh"), "utf8");
+  const calls = src.split("\n").filter((l) => /_sdk_in_ts ddeploy/.test(l));
+  assert.equal(calls.length, 2);
+  for (const l of calls) assert.match(l, /ddeploy --no-ci/);
+});
+
 // apt age gate: security waits one night, the rest 3 days, kernel/docker 7 days even from -security.
 test("apt_min_age_for: security 23h, other 3d, kernel and docker 7d even from -security", () => {
   const script = path.join(scriptsDir, "daily-maint-melvbot.sh");

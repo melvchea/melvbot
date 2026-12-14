@@ -5,6 +5,7 @@
 # checks; any failure restores package.json/package-lock.json, reinstalls, and redeploys if the
 # deploy already ran. On success commits only the two package files to main and pushes (push
 # failure = warning, no rollback).
+# ddeploy runs with --no-ci: the bump is uncommitted until after deploy and tests already passed.
 # Expects LOG, MELVBOT_REPO, log(), record_change(), record_fail_detail(), mark_warn(),
 # run_post_maint_functional_tests(). MAINT_DRY_RUN=1 only checks and logs.
 
@@ -59,13 +60,13 @@ run_claude_sdk_update() {
     if _sdk_in_ts npm install "$CLAUDE_SDK_PKG@$_new" --save --cache "$_tmp/npm" \
         && _step=typecheck && _sdk_in_ts dverify --check \
         && _step=tests && _sdk_in_ts dverify --all \
-        && _step=ddeploy && _deployed=1 && _sdk_in_ts ddeploy \
+        && _step=ddeploy && _deployed=1 && _sdk_in_ts ddeploy --no-ci \
         && _step=post-maint && run_post_maint_functional_tests; then
         :
     else
         log "claude sdk: $_new failed at $_step; rolling back to $_old"
         _sdk_restore "$_tmp"
-        [ "$_deployed" = 1 ] && _sdk_in_ts ddeploy
+        [ "$_deployed" = 1 ] && _sdk_in_ts ddeploy --no-ci
         record_fail_detail "claude sdk update" "$_new failed at $_step; rolled back to $_old"
         rm -rf "$_tmp"
         return 1
