@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Web access for host Claude Code through the melvbot container: search (Kagi) or fetch (Firecrawl, Bright Data, in-process).
+# Only these two subcommands reach docker, so it can sit in sandbox.excludedCommands and permissions.allow.
+#   dweb search <query...>   |   dweb fetch <url...>
+case ${1:-} in search | fetch) ;; *) echo 'usage: dweb search <query...> | dweb fetch <url...>' >&2; exit 2 ;; esac
+[[ $# -ge 2 ]] || { echo 'usage: dweb search <query...> | dweb fetch <url...>' >&2; exit 2; }
+exec docker exec melvbot melvbot "$@"

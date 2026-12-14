@@ -460,7 +460,7 @@ async function runClaudeTurnOnce(options: ClaudeTurnOptions): Promise<ClaudeTurn
   if (options.signal.aborted) {
     throw new Error("claude agent run was cancelled");
   }
-  const turnState = newMcpTurnState(options.source, options.chatKey, options.userMessage ?? options.prompt, options.untrustedPrefetchApplied, options.blockWeb);
+  const turnState = newMcpTurnState(options.source, options.chatKey, options.userMessage ?? options.prompt, options.untrustedPrefetchApplied, options.blockWeb, options.prompt);
   const { resumeId, persist, configKey, baseOptions } = launchInputs(options);
 
   // Pick the process: reuse the chat's live one, spawn a new live one, or (cron / chat busy) a one-shot.

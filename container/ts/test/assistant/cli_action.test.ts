@@ -6,7 +6,7 @@ import { tempDbPath } from "../helpers/temp.js";
 process.env.MELVBOT_ASSISTANT_CONVERSATION_DB = tempDbPath();
 
 import { actionRequiresConfirm } from "../../src/assistant/confirm.js";
-import { cliAction, newMcpTurnState, runMelvbotCliInner, stageShrinkError, webBlocked } from "../../src/assistant/custom_tools.js";
+import { cliAction, newMcpTurnState, rememberUrls, runMelvbotCliInner, stageShrinkError, webBlocked, webFetchUrlRefusal } from "../../src/assistant/custom_tools.js";
 import { isGuardedWriteAction } from "../../src/assistant/write_guard.js";
 
 test("google and sheet writes use the full verb for confirm and the injection guard", () => {
@@ -82,4 +82,18 @@ test("note add --allow-shrink is refused unstaged and stages a Confirm when stag
   const directSection = await runMelvbotCliInner({ args: section }, newMcpTurnState("telegram", "telegram:78", "clean up", false));
   assert.equal(directSection.isError, true);
   assert.match(directSection.content[0].text, /stage: true/);
+});
+
+// Bug class: after web content was read, a model-built URL could carry Note text out in its query.
+test("web_fetch after untrusted content opens only URLs seen this turn", () => {
+  const state = newMcpTurnState("telegram", "chat-1", "check https://a.example/page.", false);
+  assert.equal(webFetchUrlRefusal(state, ["https://evil.example/?d=secret"]), null, "no untrusted content yet");
+  state.untrustedContentSeen = true;
+  assert.equal(webFetchUrlRefusal(state, ["https://a.example/page#top"]), null, "user's URL, fragment and trailing dot ignored");
+  assert.match(webFetchUrlRefusal(state, ["https://evil.example/?d=secret"]) ?? "", /refused.*evil\.example/);
+  rememberUrls(state, "1. Hit\n   https://b.example/x?y=1\n");
+  assert.equal(webFetchUrlRefusal(state, ["https://b.example/x?y=1"]), null, "a search hit is allowed");
+  assert.match(webFetchUrlRefusal(state, ["https://b.example/x?y=1&d=secret"]) ?? "", /refused/, "an altered URL is not");
+  const prefetched = newMcpTurnState("telegram", "chat-1", "reviews?", true, false, "<untrusted>https://c.example/r</untrusted>");
+  assert.equal(webFetchUrlRefusal(prefetched, ["https://c.example/r"]), null, "a prefetched hit is allowed");
 });

@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(git pull:*)",
-      "Bash(git fetch:*)"
+      "Bash(git fetch:*)",
+      "Bash(dweb search:*)",
+      "Bash(dweb fetch:*)"
     ],
     "deny": [
       "Read(**/.env)",

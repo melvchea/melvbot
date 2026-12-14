@@ -58,6 +58,8 @@ export type McpTurnState = {
   chatKey: string | null;
   userMessageThisTurn: string;
   untrustedContentSeen: boolean;
+  /** URLs the user wrote or a tool returned this turn; after untrusted content, web_fetch opens only these (no model-built URLs). */
+  knownUrls: Set<string>;
   offeredSaveThisTurn: boolean;
   pendingConfirmation: PendingConfirmation | null;
   /** Cron jobs whose data is prefetched (DCA): web tools refuse so the turn stays at note call + reply. */
@@ -75,12 +77,14 @@ export function newMcpTurnState(
   userMessageThisTurn: string,
   untrustedPrefetchApplied: boolean,
   blockWeb = false,
+  knownUrlText = "",
 ): McpTurnState {
-  return {
+  const state: McpTurnState = {
     source,
     chatKey,
     userMessageThisTurn,
     untrustedContentSeen: untrustedPrefetchApplied,
+    knownUrls: new Set(),
     offeredSaveThisTurn: false,
     pendingConfirmation: null,
     blockWeb,
@@ -88,6 +92,43 @@ export function newMcpTurnState(
     toolCalls: 0,
     cliCmds: [],
   };
+  rememberUrls(state, userMessageThisTurn);
+  rememberUrls(state, knownUrlText);
+  return state;
+}
+
+const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"')\]]+/gi;
+
+function urlKey(raw: string): string | null {
+  try {
+    return new URL(raw.replace(/[.,;:!?]+$/, "")).toString().replace(/#.*$/, "");
+  } catch {
+    return null;
+  }
+}
+
+/** Records every URL in `text` (user message, search hits, fetched pages, Note bodies) as openable by web_fetch. */
+export function rememberUrls(state: McpTurnState, text: string): void {
+  for (const match of text.matchAll(URL_IN_TEXT_RE)) {
+    const key = urlKey(match[0]);
+    if (key) {
+      state.knownUrls.add(key);
+    }
+  }
+}
+
+/**
+ * After web or email content was read, a fetch URL must be one already seen this turn: a model-built URL
+ * could smuggle Note or Sheet text out in its path or query. Returns the refusal text, or null when allowed.
+ */
+export function webFetchUrlRefusal(state: McpTurnState, urls: readonly string[]): string | null {
+  if (!state.untrustedContentSeen) {
+    return null;
+  }
+  const unknown = urls.filter((url) => !state.knownUrls.has(urlKey(url) ?? url));
+  return unknown.length === 0
+    ? null
+    : `web_fetch refused: after web content was read it opens only URLs from the user's message or this turn's results. Not seen: ${unknown.join(", ")}`;
 }
 
 type ToolArgs = Record<string, unknown>;
@@ -228,6 +269,7 @@ export async function runMelvbotCliInner(args: ToolArgs, state: McpTurnState): P
     // Live read, not the read cache: the revision_id returned here is the one the next write must send.
     return guarded(async () => {
       const note = await getNote(argv[2]);
+      rememberUrls(state, note.body);
       return JSON.stringify(note, null, 2);
     });
   }
@@ -451,6 +493,7 @@ async function runWebSearch(args: ToolArgs, state: McpTurnState): Promise<ToolRe
   return guarded(async () => {
     const text = await webSearchMany(queries, callerKind(state));
     state.untrustedContentSeen = true;
+    rememberUrls(state, text);
     return text;
   });
 }
@@ -459,6 +502,7 @@ async function runMaps(state: McpTurnState, run: () => Promise<string>): Promise
   return guarded(async () => {
     const text = await run();
     state.untrustedContentSeen = true;
+    rememberUrls(state, text);
     return text;
   });
 }
@@ -471,6 +515,7 @@ async function runWebSearchRead(args: ToolArgs, state: McpTurnState): Promise<To
   return guarded(async () => {
     const text = await webSearchRead(queries, typeof args.read === "number" ? args.read : 1, callerKind(state));
     state.untrustedContentSeen = true;
+    rememberUrls(state, text);
     return text;
   });
 }
@@ -486,9 +531,14 @@ async function runWebFetch(args: ToolArgs, state: McpTurnState): Promise<ToolRes
   if (urls.length === 0) {
     return textResult("web_fetch requires arguments: { urls: string[] } (or { url: string })", true);
   }
+  const refusal = webFetchUrlRefusal(state, urls);
+  if (refusal) {
+    return textResult(refusal, true);
+  }
   return guarded(async () => {
     const text = await webFetchMany(urls);
     state.untrustedContentSeen = true;
+    rememberUrls(state, text);
     return text;
   });
 }
