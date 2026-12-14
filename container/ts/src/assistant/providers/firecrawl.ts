@@ -1,5 +1,4 @@
 import { ProviderHttpError } from "./http_error.js";
-import type { SearchHit } from "../search_router.js";
 
 export const FIRECRAWL_ENV_KEY = "FIRECRAWL_API_KEY";
 export const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v2";
@@ -24,23 +23,6 @@ async function post(path: string, body: unknown, timeoutMs: number): Promise<Rec
     throw new Error(`firecrawl ${path} failed`);
   }
   return data;
-}
-
-/** Firecrawl web search (POST /v2/search); hits without a title or URL are dropped. */
-export async function searchWebViaFirecrawl(query: string, maxResults: number): Promise<SearchHit[]> {
-  const data = await post("/search", { query, limit: Math.max(maxResults, 1), sources: ["web"] }, FIRECRAWL_TIMEOUT_MS);
-  const raw = data.data;
-  const items = (Array.isArray(raw) ? raw : (raw as { web?: unknown } | undefined)?.web) ?? [];
-  const hits: SearchHit[] = [];
-  for (const item of Array.isArray(items) ? (items as Record<string, unknown>[]) : []) {
-    const title = typeof item.title === "string" ? item.title.trim() : "";
-    const url = typeof item.url === "string" ? item.url.trim() : "";
-    if (!title || !url) {
-      continue;
-    }
-    hits.push({ title, url, snippet: typeof item.description === "string" ? item.description.trim() : "" });
-  }
-  return hits.slice(0, maxResults);
 }
 
 /** Firecrawl main-content markdown for one URL (POST /v2/scrape); null when the page has no text. */

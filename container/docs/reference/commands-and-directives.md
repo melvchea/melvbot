@@ -12,7 +12,7 @@ A comma command must start the first non-empty line.
 | `,stop` / `,s` | Cancel the running turn and clear the queue |
 | `,list` / `,l` | Show the shopping list |
 | `,restart` / `,r` | Replies "Restarting…", persists the update offset, then exits non-zero so Docker restarts the container; posts "Back online." after boot |
-| `,status` / `,st` | Non-LLM status: version and uptime, doctor summary (no probes) with non-ok checks, brave usage, reminder ticker and alerts sent today, turns today by route |
+| `,status` / `,st` | Non-LLM status: version and uptime, doctor summary (no probes) with non-ok checks, kagi status, reminder ticker and alerts sent today, turns today by route |
 | `,help` / `,h` | Lists the comma commands and the main instant phrases (generated from `COMMAND_TABLE` in `telegram/commands.ts`) |
 
 An unknown comma word replies `Unknown command ,word`; the old `,usage`, `,imagegen`/`,ig` and `,doctor` were removed and now get the same reply. A bare `,` does nothing.
@@ -54,7 +54,7 @@ These always ask for Confirm: new, About-me or house-rules note writes, note del
 | `memory undo` | Undo the last memory write |
 | `turns` | Turn log with per-route counts (host `dturns`) |
 | `notify` | Send a Telegram message from the host |
-| `search <query>` / `fetch <url...>` | Host Claude Code web access via `docker exec melvbot melvbot ...`: search is Kagi then Brave only; fetch is the bot's page chain (Firecrawl, Bright Data, in-process) |
+| `search <query>` / `fetch <url...>` | Host Claude Code web access via `docker exec melvbot melvbot ...`: search is Kagi only; fetch is the bot's page chain (Firecrawl, Bright Data, in-process) |
 
 ## Observability
 

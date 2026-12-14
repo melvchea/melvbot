@@ -9,7 +9,6 @@ import { loadNotesToml } from "../sheet/toml.js";
 import type { TelegramApi } from "./api.js";
 
 export const UNLOAD_NOTE_DATA = "ul:";
-export const CHECK_WEB_PREFIX = "cw:";
 const SAVE_TEXT_MAX_CHARS = 400;
 const QUOTED_MAX_CHARS = 2000;
 
@@ -102,24 +101,11 @@ export function bareWebPrompt(chatKey: string, text: string, quoted: string): { 
   return { prompt: question ? `web: ${question}` : "" };
 }
 
-const lastQuestion = new Map<string, { id: number; prompt: string }>();
-let questionId = 0;
-
-/** The prompt behind a Search web button; null when a newer one replaced it or it was used. */
-export function takeCheckWebPrompt(chatKey: string, id: string): string | null {
-  const entry = lastQuestion.get(chatKey);
-  if (!entry || String(entry.id) !== id) {
-    return null;
-  }
-  lastQuestion.delete(chatKey);
-  return entry.prompt;
-}
-
-export type NoteFooter = { text: string; replyMarkup?: { inline_keyboard: { text: string; callback_data: string }[][] }; offer?: PendingConfirmation };
+export type NoteFooter = { text: string; offer?: PendingConfirmation };
 
 /**
  * Code-rendered message under a reply that used a Note. After a web answer it carries the exact line a
- * Save tap would write; for a self-recalled Note it names it, with a Search web button.
+ * Save tap would write; for a self-recalled Note it names it.
  */
 export function noteFooter(input: FooterInput, deps: NoteSessionDeps = {}): NoteFooter | null {
   const { chatKey, usedWeb } = input;
@@ -135,9 +121,7 @@ export function noteFooter(input: FooterInput, deps: NoteSessionDeps = {}): Note
     if (!label) {
       return null;
     }
-    questionId += 1;
-    lastQuestion.set(chatKey, { id: questionId, prompt: input.prompt });
-    return { text: label, replyMarkup: { inline_keyboard: [[{ text: "Search web", callback_data: `${CHECK_WEB_PREFIX}${questionId}` }]] } };
+    return plain;
   }
   const section = "## History";
   // Notes that steer behaviour never take web text from a button.

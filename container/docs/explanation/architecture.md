@@ -13,8 +13,7 @@ flowchart TB
     turn -. "Claude unavailable" .-> fallback[fallback.ts: Groq, then MiniMax, read-only]
     tools --> google[Google Docs, Sheets, Calendar, Tasks]
     tools --> kagi[Kagi search, HTML results scraped in-process]
-    tools --> brave[Brave Search]
-    tools --> firecrawl[Firecrawl search fallback and scrape]
+    tools --> firecrawl[Firecrawl scrape]
     tools --> bd[Bright Data Web Unlocker fetch fallback]
     cron[cron run-once] --> turn
 ```
@@ -22,7 +21,7 @@ flowchart TB
 ## One chat turn
 
 1. The poller receives a message. Comma commands and whole-message phrasings (weather, calendar, tasks, note and sheet lists) are answered directly, with no model.
-   `load note <slug>` / `unload` (`telegram/note_session.ts`) load one Note for the chat (no Telegram pin) until 15 idle minutes; `web:` or "from latest internet" forces a search; a code-rendered footer under the reply shows the Note and web use, with Search web or Save buttons.
+   `load note <slug>` / `unload` (`telegram/note_session.ts`) load one Note for the chat (no Telegram pin) until 15 idle minutes; `web:` or "from latest internet" forces a search; a code-rendered footer under the reply shows the Note and web use, with a Save button.
 2. Otherwise `turn.ts` runs three things in parallel: an optional web-search prefetch, note recall (best FTS match from the cached index), and the system prompt (cached, refreshed in the background).
 3. `claude_session.ts` runs one Claude Agent SDK `query()`. A chat's session is continued with `resume`; its transcript lives under `~/.claude` on the runtime volume.
 4. The agent has no built-in tools. It can only call the `melvbot` MCP tools. Confirmation gating and the untrusted-content write guard run inside those tools.

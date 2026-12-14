@@ -2,7 +2,6 @@ import { displayNames } from "./profile.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { braveUsage, configuredProviders } from "./assistant/search_router.js";
 import { BRIGHTDATA_ENV_KEY, BRIGHTDATA_ZONE_ENV_KEY } from "./assistant/providers/brightdata.js";
 import { FIRECRAWL_ENV_KEY } from "./assistant/providers/firecrawl.js";
 import { webQuotaLine } from "./assistant/web_quota.js";
@@ -49,7 +48,6 @@ function checkNotes(): DoctorCheck {
 }
 
 const CLAUDE_OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN";
-const BRAVE_SEARCH_API_KEY_ENV = "BRAVE_SEARCH_API_KEY";
 
 function checkAssistantReasoning(): DoctorCheck {
   const { reasoning } = loadAssistantToml();
@@ -64,12 +62,7 @@ function checkAssistantReasoning(): DoctorCheck {
 }
 
 function checkWebSearch(): DoctorCheck {
-  const usage = braveUsage();
-  const brave = process.env[BRAVE_SEARCH_API_KEY_ENV]?.trim()
-    ? `brave ${usage.used}/${usage.quota} this month, pace ${Math.round(usage.pace)}${usage.exhausted ? ", exhausted" : ""}`
-    : "no brave";
-  const firecrawl = process.env[FIRECRAWL_ENV_KEY]?.trim() ? "firecrawl key set" : "no firecrawl";
-  return { label: "web search", status: "ok", detail: `${configuredProviders().join(" → ")} (kagi ${kagiStatus()}; ${brave}; ${firecrawl})` };
+  return { label: "web search", status: "ok", detail: `kagi ${kagiStatus()}` };
 }
 
 function checkWebFetch(): DoctorCheck {

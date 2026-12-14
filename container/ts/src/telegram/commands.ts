@@ -4,7 +4,7 @@ export const COMMAND_TABLE: readonly { name: string; alias: string; help: string
   { name: "stop", alias: "s", help: "cancel the running turn and queue" },
   { name: "list", alias: "l", help: "shopping list (add items, or OCR the last photo)" },
   { name: "new", alias: "n", help: "start a fresh conversation (or ,  /  , <prompt>)" },
-  { name: "status", alias: "st", help: "uptime, doctor, brave, reminders, turns today" },
+  { name: "status", alias: "st", help: "uptime, doctor, kagi, reminders, turns today" },
   { name: "help", alias: "h", help: "this message" },
 ];
 

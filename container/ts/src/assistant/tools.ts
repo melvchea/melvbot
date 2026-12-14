@@ -80,9 +80,9 @@ export function deprioritiseHostile(hits: WebSearchHit[]): WebSearchHit[] {
 export const OPEN_WEB_RESEARCH_MAX_QUERY_CHARS = 200;
 export const OPEN_WEB_RESEARCH_RE =
   /\b(linkedin|reviews?|forums?|reddit|sentiment|what (?:do|does)|(?:say|says|said) about)\b/i;
-/** Broader open-web phrasings; only counted when the message is not about the user's own data. */
+/** Open-web phrasings (incl. travel and local facts seen missed in turn_log); only counted when the message is not about the user's own data. */
 export const OPEN_WEB_RESEARCH_WIDE_RE =
-  /\b(vs\.?|versus|alternatives? to|pros and cons|worth (?:it|buying)|opinions? (?:on|about)|people (?:say|think)|hacker news|twitter|latest news|look(?:ing)? (?:it )?up|google (?:it|for)|search (?:the web|online|for))\b/i;
+  /\b(vs\.?|versus|alternatives? to|pros and cons|worth (?:it|buying)|opinions? (?:on|about)|people (?:say|think)|hacker news|twitter|latest news|look(?:ing)? (?:it )?up|google (?:it|for)|search (?:the web|online|for)|what is there to (?:see|do|eat)|nice (?:places?|spots?)|(?:opening|closing) (?:hours|times?)|last (?:entry|entrance|order)|what time (?:does|do|is) [^?]{0,40}\b(?:open|close)|(?:is|are) [^?]{0,30}\bcheaper)\b/i;
 /** Own-data intent: a prefetch here would only mark the turn untrusted and block its writes. */
 const OWN_DATA_RE = /\b(spend|spent|note|notes|sheet|sheets|owner1|owner2|ev|cron|calendar|tasks?|inbox|log|add|remind|delete|void|rules?)\b/i;
 export const WEB_SEARCH_CACHE_MS = 10 * 60_000;
@@ -92,7 +92,7 @@ const WEB_CACHE_MAX_ENTRIES = 50;
 /** Returns a focused search query when the prompt asks for open-web research. */
 export function openWebResearchQuery(prompt: string): string | null {
   const trimmed = prompt.trim();
-  if (!OPEN_WEB_RESEARCH_RE.test(trimmed) && !(OPEN_WEB_RESEARCH_WIDE_RE.test(trimmed) && !OWN_DATA_RE.test(trimmed))) {
+  if (OWN_DATA_RE.test(trimmed) || !(OPEN_WEB_RESEARCH_RE.test(trimmed) || OPEN_WEB_RESEARCH_WIDE_RE.test(trimmed))) {
     return null;
   }
   const focused = trimmed
@@ -381,7 +381,7 @@ export function formatWebSearchResults(result: WebSearchResult): string {
     .join("\n\n");
 }
 
-/** Searches the public web via Kagi, then Brave, then Firecrawl (see search_router.ts). */
+/** Searches the public web via Kagi (see search_router.ts). */
 export async function webSearch(rawQuery: string, kind: CallerKind = "background"): Promise<WebSearchResult> {
   const query = rawQuery.trim();
   if (!query) {
@@ -395,7 +395,7 @@ export async function webSearch(rawQuery: string, kind: CallerKind = "background
     return { query, results: deprioritiseHostile(cleanHits(hits)) };
   });
   if (cached) {
-    console.error(`web_search: route=cache kind=${kind} ms=${Date.now() - started} hits=${result.results.length} brave=cached`);
+    console.error(`web_search: route=cache kind=${kind} ms=${Date.now() - started} hits=${result.results.length}`);
   }
   return result;
 }

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { BRAVE_SEARCH_ENV_KEY } from "../../src/assistant/providers/brave_search.js";
 import { BRIGHTDATA_ENV_KEY, BRIGHTDATA_ZONE_ENV_KEY } from "../../src/assistant/providers/brightdata.js";
 import { FIRECRAWL_ENV_KEY } from "../../src/assistant/providers/firecrawl.js";
 import {
@@ -14,7 +13,9 @@ import {
   deprioritiseHostile,
   webSearchMany,
   webSearchRead,
+  openWebResearchQuery,
 } from "../../src/assistant/tools.js";
+import { defaultRouterDeps } from "../../src/assistant/search_router.js";
 import { pinnedLookup, setHostLookupForTests } from "../../src/assistant/net_guard.js";
 import { loadPromptCatalog } from "../../src/assistant/prompt_files.js";
 import { jsonResponse, withFetch, stubFetch } from "../helpers/fetch.js";
@@ -22,7 +23,6 @@ import { tempDir, tempDbPath } from "../helpers/temp.js";
 import { writePrompt } from "../helpers/prompts.js";
 import type { lookup } from "node:dns/promises";
 
-// Bug: Brave usage was read from the real DB, so the fallback test failed once the month's quota was used.
 // Each test gets a fresh DB so provider counts, exhaustion and the page cache never leak between tests.
 function freshDb(): void {
   process.env.MELVBOT_ASSISTANT_CONVERSATION_DB = tempDbPath("conv.sqlite3");
@@ -134,8 +134,6 @@ test("fetch guards: bad schemes, private addresses, blocked hosts", async (t) =>
   });
 });
 
-const BRAVE_OK = { web: { results: [{ title: "Brave hit", url: "https://brave.example", description: "B" }] } };
-const FIRECRAWL_SEARCH_OK = { success: true, data: { web: [{ title: "Firecrawl hit", url: "https://firecrawl.example", description: "F" }] } };
 const FIRECRAWL_SCRAPE_OK = (markdown: string) => ({ success: true, data: { markdown, metadata: { title: "T" } } });
 
 test("webFetch: Firecrawl, then Bright Data HTML, then in-process", async (t) => {
@@ -218,40 +216,39 @@ test("webFetch: Firecrawl, then Bright Data HTML, then in-process", async (t) =>
 });
 
 test("webSearchMany groups queries and shows a failed one without failing the rest; throws only if all fail; webSearchRead skips a blocked top hit, fetches the next one and returns results plus a page section", async (t) => {
-  process.env[BRAVE_SEARCH_ENV_KEY] = "test-key";
   process.env[FIRECRAWL_ENV_KEY] = "fc-key";
+  const realKagi = defaultRouterDeps.kagi;
+  const realAvailable = defaultRouterDeps.kagiAvailable;
+  const stubKagi = (kagi: typeof realKagi): void => {
+    defaultRouterDeps.kagi = kagi;
+    defaultRouterDeps.kagiAvailable = () => true;
+  };
+  t.after(() => {
+    defaultRouterDeps.kagi = realKagi;
+    defaultRouterDeps.kagiAvailable = realAvailable;
+  });
   await t.test("webSearchMany", async () => {
     clearWebCaches();
-    const searchQuery = (url: URL, init?: RequestInit): string => (url.host === "api.search.brave.com" ? url.searchParams.get("q") ?? "" : String(JSON.parse(String(init?.body)).query));
-    const handler = (url: URL, init?: RequestInit) => {
-      const q = searchQuery(url, init);
+    stubKagi(async (q) => {
       if (q.startsWith("bad")) {
         throw new Error("boom");
       }
-      return jsonResponse({ web: { results: [{ title: `Hit for ${q}`, url: "https://ok.example/a", description: "S" }] } });
-    };
-    await withFetch(handler, async () => {
-      const out = await webSearchMany(["good one", "bad one"]);
-      assert.match(out, /^### good one\n1\. Hit for good one[\s\S]*### bad one\n\(search failed: /);
-      await assert.rejects(() => webSearchMany(["bad a", "bad b"]), /bad a: .*bad b: /);
+      return [{ title: `Hit for ${q}`, url: "https://ok.example/a", snippet: "S" }];
     });
+    const out = await webSearchMany(["good one", "bad one"]);
+    assert.match(out, /^### good one\n1\. Hit for good one[\s\S]*### bad one\n\(search failed: /);
+    await assert.rejects(() => webSearchMany(["bad a", "bad b"]), /bad a: .*bad b: /);
   });
   await t.test("webSearchRead", async () => {
     clearWebCaches();
     const fetched: string[] = [];
+    stubKagi(async () => [
+      { title: "Blocked", url: "https://www.bloomberg.com/x", snippet: "p" },
+      { title: "Open", url: "https://example.com/open", snippet: "o" },
+      { title: "Third", url: "https://example.com/third", snippet: "t" },
+    ]);
     await withFetch(
       (url, init) => {
-        if (url.host === "api.search.brave.com") {
-          return jsonResponse({
-            web: {
-              results: [
-                { title: "Blocked", url: "https://www.bloomberg.com/x", description: "p" },
-                { title: "Open", url: "https://example.com/open", description: "o" },
-                { title: "Third", url: "https://example.com/third", description: "t" },
-              ],
-            },
-          });
-        }
         fetched.push(String(JSON.parse(String(init?.body)).url ?? ""));
         return jsonResponse(FIRECRAWL_SCRAPE_OK("Page body text"));
       },
@@ -262,4 +259,15 @@ test("webSearchMany groups queries and shows a failed one without failing the re
       },
     );
   });
+});
+
+// Bug: the always-on keywords skipped the own-data guard, so "review my spend" ran a web search and blocked writes.
+test("open-web prefetch triggers on local-fact phrasing but never on own-data messages", () => {
+  assert.ok(openWebResearchQuery("what is there to see in hida town on 16 Dec?"));
+  assert.ok(openWebResearchQuery("what time does angel land open?"));
+  assert.ok(openWebResearchQuery("is petrol cheaper in kyoto?"));
+  assert.ok(openWebResearchQuery("what do people on reddit say about this card"));
+  assert.equal(openWebResearchQuery("review my spend this month"), null);
+  assert.equal(openWebResearchQuery("what does my note say about hotels"), null);
+  assert.equal(openWebResearchQuery("how is weather today?"), null);
 });

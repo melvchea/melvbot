@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { turnRouteCountsSince } from "../assistant/conversation_store.js";
-import { braveUsage } from "../assistant/search_router.js";
 import { webQuotaLine } from "../assistant/web_quota.js";
 import { kagiStatus } from "../assistant/providers/kagi_search.js";
 import { runDoctor } from "../doctor.js";
@@ -45,11 +44,9 @@ export async function statusText(bootMs: number, now = new Date()): Promise<stri
 
   try {
     lines.push(`kagi ${kagiStatus()}`);
-    const brave = braveUsage(now);
-    lines.push(`brave ${brave.used}/${brave.quota} (pace ${Math.round(brave.pace)})`);
     lines.push(`web quota ${webQuotaLine(now)}`);
   } catch (error) {
-    lines.push(`brave: ${error instanceof Error ? error.message : String(error)}`);
+    lines.push(`kagi: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   const since = `${sgtToday(now)}T00:00:00+08:00`;

@@ -20,7 +20,7 @@ export function kagiToken(link = process.env[KAGI_ENV_KEY]): string {
   }
 }
 
-/** Skips Kagi for a cooldown after consecutive failed or empty searches, so a broken scrape falls through to Brave fast. */
+/** Skips Kagi for a cooldown after consecutive failed or empty searches, so a broken scrape fails fast. */
 export class KagiBreaker {
   private fails = 0;
   private openUntil = 0;

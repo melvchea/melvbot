@@ -585,7 +585,7 @@ const MELVBOT_CLI_DESCRIPTION =
 
 /**
  * The agent's in-process MCP server, wrapping the allowlisted melvbot CLI /
- * rule-reading / Brave web-search / web-fetch / save-offer surface. The
+ * rule-reading / web-search / web-fetch / save-offer surface. The
  * session's built-in toolset is empty, so these are the only tools it has and
  * search never runs through any native web path.
  */

@@ -91,13 +91,6 @@ function openDb(dbPath = conversationDbPath()): DatabaseSync {
     )
   `);
   db.exec(`
-    CREATE TABLE IF NOT EXISTS brave_usage (
-      month TEXT PRIMARY KEY,
-      calls INTEGER NOT NULL,
-      remaining INTEGER
-    )
-  `);
-  db.exec(`
     CREATE TABLE IF NOT EXISTS page_cache (
       key TEXT PRIMARY KEY,
       fetched_at INTEGER NOT NULL,
@@ -855,33 +848,6 @@ export function recentTurns(days: number, dbPath = conversationDbPath(), now = n
       recallScore: row.recall_score == null ? null : Number(row.recall_score),
       model: row.model == null ? null : String(row.model),
     }));
-  } finally {
-    db.close();
-  }
-}
-
-export type BraveUsageRow = { calls: number; remaining: number | null };
-
-export function getBraveUsage(month: string, dbPath = conversationDbPath()): BraveUsageRow {
-  const db = openDb(dbPath);
-  try {
-    const row = db.prepare("SELECT calls, remaining FROM brave_usage WHERE month = ?").get(month) as
-      | { calls: number; remaining: number | null }
-      | undefined;
-    return row ? { calls: row.calls, remaining: row.remaining } : { calls: 0, remaining: null };
-  } finally {
-    db.close();
-  }
-}
-
-/** Counts one Brave request sent in `month`; `remaining` (from rate-limit headers) is stored when given. */
-export function recordBraveUsage(month: string, remaining: number | null, dbPath = conversationDbPath(), sent = true): void {
-  const db = openDb(dbPath);
-  try {
-    db.prepare(
-      `INSERT INTO brave_usage (month, calls, remaining) VALUES (?, ?, ?)
-       ON CONFLICT(month) DO UPDATE SET calls = calls + excluded.calls, remaining = COALESCE(excluded.remaining, remaining)`,
-    ).run(month, sent ? 1 : 0, remaining);
   } finally {
     db.close();
   }

@@ -19,7 +19,7 @@ import { handleProseCallback } from "./telegram/prose_callback_handler.js";
 import { recordInterceptExchange } from "./telegram/intercept_context.js";
 import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
-import { CHECK_WEB_PREFIX, handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, takeCheckWebPrompt, UNLOAD_NOTE_DATA, unloadNote } from "./telegram/note_session.js";
+import { handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, UNLOAD_NOTE_DATA, unloadNote } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
 import { shouldSendVoice, synthesizeMinimaxVoice } from "./media/tts.js";
@@ -451,7 +451,7 @@ async function sendNoteFooter(api: TelegramApi, chatId: number, input: Parameter
   try {
     const footer = noteFooter(input);
     if (footer) {
-      const markup = footer.offer ? saveOfferKeyboard(footer.offer.code) : footer.replyMarkup;
+      const markup = footer.offer ? saveOfferKeyboard(footer.offer.code) : undefined;
       await api.sendMessage(chatId, footer.text, markup ? { reply_markup: markup } : undefined);
     }
     const tip = shortcutTip(input);
@@ -1001,14 +1001,6 @@ export async function handleCallback(
   const tapChatId = update.message?.chat.id;
   if (data === UNLOAD_NOTE_DATA && tapChatId !== undefined) {
     await api.answerCallback(update.id, unloadNote(`telegram:${tapChatId}`));
-    return;
-  }
-  if (data.startsWith(CHECK_WEB_PREFIX) && tapChatId !== undefined) {
-    const prompt = takeCheckWebPrompt(chatKeyFor(tapChatId), data.slice(CHECK_WEB_PREFIX.length));
-    await api.answerCallback(update.id, prompt === null ? "Expired or already used" : undefined);
-    if (prompt !== null) {
-      await enqueueAssistantTurn(api, tapChatId, `web: ${prompt}`, null, false, update.from.id);
-    }
     return;
   }
   if (data.startsWith(CONFIRM_YES_PREFIX)) {
