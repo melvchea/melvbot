@@ -13,7 +13,7 @@ for cmd in "git status" "git log --oneline" "echo git pushed"; do
   [ -z "$(run "${cmd}")" ] || { echo "FAIL: hook must stay silent for: ${cmd}" >&2; exit 1; }
 done
 
-for cmd in "git push" "git add x && git commit -m y && git push origin main"; do
+for cmd in "git push" "dpush" "git add x && git commit -m y && git push origin main"; do
   got="$(run "${cmd}" | jq -r '.hookSpecificOutput.additionalContext')"
   [ "${got}" = "stub CI" ] || { echo "FAIL: push must return dci output for: ${cmd}: ${got}" >&2; exit 1; }
 done

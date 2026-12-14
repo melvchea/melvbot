@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Publish guard, rebase onto origin/main, then a plain push (no flags, never force); main only, clean tree.
+#   dpush   run bare (it is in sandbox.excludedCommands), after committing
+case ${1:-} in -h|--help) echo 'usage: dpush  (guard, git pull --rebase, git push; never force)'; exit 0 ;; esac
+[[ $# -eq 0 ]] || { echo 'dpush: takes no arguments' >&2; exit 2; }
+set -euo pipefail
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+cd "$here/../.."
+[[ $(git branch --show-current) == main ]] || { echo 'dpush: not on main' >&2; exit 1; }
+[[ -z $(git status --porcelain --untracked-files=no) ]] || { echo 'dpush: uncommitted changes' >&2; exit 1; }
+host/libexec/guard
+git pull --rebase
+git push
+git log --oneline -1
