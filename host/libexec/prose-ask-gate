@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stop hook: block a final message that ends in a prose question or offer (CLAUDE.md "Asking and answering").
+input=$(cat)
+[ "$(jq -r '.stop_hook_active // false' <<<"$input")" = true ] && exit 0
+tail=$(jq -r '.last_assistant_message // ""' <<<"$input" | tail -n 3)
+if grep -Eiq '\?[[:space:]*_)]*$|(tell me|say|let me know|want me to|shall I|should I|do you want|if you want)[^.]*(commit|push|retry|deploy|proceed)' <<<"$tail"; then
+  echo "Final message ends in a prose question or offer. Ask via AskUserQuestion (yes/no) before the summary, then end with a statement." >&2
+  exit 2
+fi
+exit 0

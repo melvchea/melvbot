@@ -105,6 +105,16 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/melvbot-storage/host/libexec/prose-ask-gate"
+          }
+        ]
+      }
+    ],
     "SubagentStop": [
       {
         "hooks": [
