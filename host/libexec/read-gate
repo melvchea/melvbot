@@ -21,7 +21,9 @@ Bash)
   cmd=$(jq -r '.tool_input.command // ""' <<<"$in")
   # not logged: read-gate.tsv counts context dumps only
   git_write=$'(^|[;&|\n])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|push)($|[^[:alnum:]_-])'
-  if [[ $cmd =~ $git_write ]]; then
+  # quoted text is data (a search pattern, a message), not a command
+  unquoted=$(sed -zE $'s/\'[^\']*\'|"(\\\\.|[^"\\\\])*"/_/g' <<<"$cmd")
+  if [[ $unquoted =~ $git_write ]]; then
     jq -n '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "git commit and git push are denied here: git add the files, then run bare `dpush \"Subject\"` (its permission prompt is the approval). Do not ask the user to paste git commands."}}'
     exit 0
   fi
