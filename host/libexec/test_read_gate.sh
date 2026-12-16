@@ -22,5 +22,8 @@ expect "bare curl denied" deny "$(gate Bash '{"command":"curl -s https://example
 expect "curl piped allowed" allow "$(gate Bash '{"command":"curl -s https://example.com/x | jq ."}')"
 expect "curl -o allowed" allow "$(gate Bash '{"command":"curl -s -o out.json https://example.com/x"}')"
 expect "other command allowed" allow "$(gate Bash '{"command":"git status"}')"
+expect "git commit denied" deny "$(gate Bash '{"command":"git commit -am x"}')"
+expect "chained git push denied" deny "$(gate Bash '{"command":"cd r && git -C r push 2>&1"}')"
+expect "git pull allowed" allow "$(gate Bash '{"command":"git pull --rebase"}')"
 [ "$(wc -l <"${tmp}/melvbot/read-gate.tsv")" = 3 ] || { echo "FAIL: each deny logs one row" >&2; exit 1; }
 echo ok
