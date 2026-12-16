@@ -283,6 +283,8 @@ export async function tasksSearch(
 }
 
 export type DueTask = TaskJson & {
+  /** Link to the task on tasks.google.com; the phone's Google Tasks app claims that domain. */
+  webViewLink?: string;
   /** YYYY-MM-DD the task is due. */
   dueDay: string;
   /** Whole days past due; 0 when due today. */
@@ -297,7 +299,7 @@ const DAY_MS = 86_400_000;
 
 /** Open tasks on @default due today or earlier (todaySgt = YYYY-MM-DD), oldest due first. */
 export async function tasksDueOrOverdue(todaySgt: string, tasklist = "@default"): Promise<DueTask[]> {
-  const all: TaskJson[] = [];
+  const all: (TaskJson & { webViewLink?: string })[] = [];
   let pageToken = "";
   for (let page = 0; page < TASKS_MAX_PAGES; page += 1) {
     const params = new URLSearchParams({
@@ -313,6 +315,7 @@ export async function tasksDueOrOverdue(todaySgt: string, tasklist = "@default")
     )) as { items?: Array<Partial<TaskJson>>; nextPageToken?: string };
     for (const task of body.items ?? []) {
       all.push({
+        webViewLink: (task as { webViewLink?: string }).webViewLink,
         id: task.id ?? "",
         title: task.title ?? "(no title)",
         status: task.status ?? "needsAction",

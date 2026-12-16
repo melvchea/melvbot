@@ -1,5 +1,7 @@
 import { displayTitle, type Headline } from "./news.js";
 import { TELEGRAM_VISIBLE_LIMIT } from "./maint_report.js";
+import type { DueTask } from "../google/http.js";
+import { taskLinkEntities } from "../reminders/format.js";
 
 const SGT = "Asia/Singapore";
 const TITLE_PREFIX = "Morning Update ";
@@ -232,13 +234,13 @@ function buildNewsSection(section: string, checked?: readonly Headline[]): Morni
   return { text };
 }
 
-function buildPlainSection(section: string): MorningUpdateMessage {
-  return { text: section };
+function buildTaskSection(section: string, tasks: readonly DueTask[]): MorningUpdateMessage {
+  return { text: section, entities: taskLinkEntities(section, tasks) };
 }
 
 export function splitMorningUpdate(
   raw: string,
-  options: { now?: Date; news?: Record<string, readonly Headline[]> } = {},
+  options: { now?: Date; news?: Record<string, readonly Headline[]>; tasks?: readonly DueTask[] } = {},
 ): MorningUpdateMessage[] {
   const now = options.now ?? new Date();
   const stripped = stripPreamble(raw);
@@ -255,7 +257,7 @@ export function splitMorningUpdate(
 
   const tasks = sections.get("tasks");
   if (sectionHasContent(tasks)) {
-    messages.push(clipMessage(buildPlainSection(tasks!)));
+    messages.push(clipMessage(buildTaskSection(tasks!, options.tasks ?? [])));
   }
 
   for (const key of ["world", "tech", "singapore"] as const) {
@@ -266,11 +268,6 @@ export function splitMorningUpdate(
   }
 
   return messages;
-}
-
-/** Index of the Google Tasks message (task buttons go there, not on the last news message); -1 when absent. */
-export function tasksMessageIndex(messages: readonly MorningUpdateMessage[]): number {
-  return messages.findIndex((m) => m.text.startsWith("📋"));
 }
 
 const NEWS_HEADINGS: readonly [string, string][] = [

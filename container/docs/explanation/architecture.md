@@ -40,7 +40,7 @@ An intercept (`src/telegram/prose_intercept.ts`) answers a whole message with no
 
 ## Reminders
 
-Google stores, Telegram alerts. Calendar and Tasks hold the data; melvbot-created events carry a private `melvbot=reminder|event` tag and no Google popup. A background ticker (`src/reminders/ticker.ts`, started by the poll loop) fetches tagged events every 5 minutes and checks the cache every minute: a reminder pings at its start with Done / Snooze buttons (`rm:` callbacks patch the event in Google), an appointment pings 30 minutes ahead. Sent alerts are deduped in `nudges.sqlite3`. At 19:15 SGT it lists tasks still due or overdue with Done / Tomorrow buttons (`tk:`), gated by `[nudges] task_evening`. One formatter (`src/reminders/format.ts`) renders the Morning Update data, agenda replies, alerts and the `reminders` listing.
+Google stores, Telegram alerts. Calendar and Tasks hold the data; melvbot-created events carry a private `melvbot=reminder|event` tag and no Google popup. A background ticker (`src/reminders/ticker.ts`, started by the poll loop) fetches tagged events every 5 minutes and checks the cache every minute: a reminder pings at its start with Done / Snooze buttons (`rm:` callbacks patch the event in Google), an appointment pings 30 minutes ahead. Sent alerts are deduped in `nudges.sqlite3`. At 19:15 SGT it lists tasks still due or overdue, gated by `[nudges] task_evening`. Task titles there and in the Morning Update link to tasks.google.com (no buttons). One formatter (`src/reminders/format.ts`) renders the Morning Update data, agenda replies, alerts and the `reminders` listing.
 
 ## Memory layers
 

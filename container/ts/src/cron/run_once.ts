@@ -14,7 +14,6 @@ import { runTurn } from "../assistant/turn.js";
 import { loadAssistantToml } from "../assistant/toml.js";
 import { googleTokenPath, tasksCreate, tasksSearch, tasksDueOrOverdue, type DueTask } from "../google/http.js";
 import { listMergedAgenda } from "../reminders/agenda.js";
-import { taskButtonRows } from "../reminders/callbacks.js";
 import { dueTaskLines, formatEventLines, sgtToday } from "../reminders/format.js";
 import { prefetchNewsData, type Headline } from "./news.js";
 import { extractReceiptCandidates, formatDigestMessage, type GraphMessage, type SentMessage } from "../outlook/digest_format.js";
@@ -32,7 +31,7 @@ import {
 } from "../telegram/weather.js";
 import { dcaMessageStatePath, maintMessageStatePath, morningMessageStatePath, outlookMessageStatePath, publishReplacingMessage, publishWeatherMessage, readWeatherWatch, replacePriorMessages, shopeeMessageStatePath, writeWeatherWatch } from "../telegram/weather_message.js";
 import { latestSlotToday, slotKey } from "./due.js";
-import { renderMorningUpdate, splitMorningUpdate, tasksMessageIndex } from "./morning_update.js";
+import { renderMorningUpdate, splitMorningUpdate } from "./morning_update.js";
 import { formatMaintReportMessages, TELEGRAM_VISIBLE_LIMIT } from "./maint_report.js";
 import { buildHeadsUpBlock, buildMonthlyReviewBlock, type BundleBlock } from "../nudges/bundle.js";
 import { digestLogButtonsKeyboard, nudgeButtonsKeyboard } from "../nudges/callbacks.js";
@@ -264,17 +263,10 @@ async function sendMorningUpdate(
     return;
   }
   const api = new TelegramApi(token);
-  const chunks = splitMorningUpdate(text, { news });
+  const chunks = splitMorningUpdate(text, { news, tasks });
   const sentIds: number[] = [];
-  const buttonsAt = tasksMessageIndex(chunks);
-  for (const [index, payload] of chunks.entries()) {
-    const extra: { entities?: typeof payload.entities; reply_markup?: { inline_keyboard: unknown[] } } = {};
-    if (payload.entities?.length) {
-      extra.entities = payload.entities;
-    }
-    if (index === buttonsAt && tasks.length > 0) {
-      extra.reply_markup = { inline_keyboard: taskButtonRows(tasks) };
-    }
+  for (const payload of chunks) {
+    const extra = payload.entities?.length ? { entities: payload.entities } : {};
     const sent = await api.sendMessage(Number(dest), payload.text, extra);
     requireSent(sent);
     const id = (sent as { message_id?: unknown } | null)?.message_id;

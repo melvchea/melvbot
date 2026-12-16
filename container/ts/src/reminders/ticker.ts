@@ -2,8 +2,8 @@ import { calendarList, tasksDueOrOverdue, type CalendarEventJson, type DueTask }
 import { loadNudgesToml } from "../nudges/toml.js";
 import { configuredHomeChatId } from "../telegram/home_chat.js";
 import type { TelegramApi } from "../telegram/api.js";
-import { reminderKeyboard, taskButtonRows } from "./callbacks.js";
-import { dueTaskLines, eventHeadsUpText, reminderAlertText, sgtParts, sgtToday } from "./format.js";
+import { reminderKeyboard } from "./callbacks.js";
+import { dueTaskLines, eventHeadsUpText, reminderAlertText, sgtParts, sgtToday, taskLinkEntities } from "./format.js";
 import { isAlertSent, isSweepSent, markAlertSent, markSweepSent, pruneAlerts } from "./store.js";
 
 /**
@@ -119,7 +119,7 @@ export async function tickAlerts(deps: TickerDeps, state: TickerState): Promise<
   return sent;
 }
 
-/** 19:15 SGT: "Still open today:" with task buttons, once per date; silent when nothing is open. */
+/** 19:15 SGT: "Still open today:" with task links, once per date; silent when nothing is open. */
 export async function tickTaskSweep(deps: TickerDeps, state: TickerState): Promise<boolean> {
   const now = deps.now();
   const time = sgtParts(now).time;
@@ -134,9 +134,8 @@ export async function tickTaskSweep(deps: TickerDeps, state: TickerState): Promi
   state.lastSweepAttempt = now.getTime();
   const tasks = await deps.dueTasks(day);
   if (tasks.length > 0) {
-    await deps.api.sendMessage(deps.chatId, `Still open today:\n${dueTaskLines(tasks).join("\n")}`, {
-      reply_markup: { inline_keyboard: taskButtonRows(tasks) },
-    });
+    const text = `Still open today:\n${dueTaskLines(tasks).join("\n")}`;
+    await deps.api.sendMessage(deps.chatId, text, { entities: taskLinkEntities(text, tasks) });
   }
   markSweepSent(day, now, deps.dbPath);
   return tasks.length > 0;

@@ -89,6 +89,21 @@ export function dueTaskLines(tasks: readonly DueTask[]): string[] {
   return tasks.map((task) => `• ${task.title} · ${task.label}`);
 }
 
+/** `text_link` entities over the titles of the dueTaskLines bullets found in `text`. */
+export function taskLinkEntities(text: string, tasks: readonly DueTask[]): { type: "text_link"; offset: number; length: number; url: string }[] {
+  const entities: ReturnType<typeof taskLinkEntities> = [];
+  let from = 0;
+  for (const task of tasks) {
+    const at = text.indexOf(`• ${task.title} · ${task.label}`, from);
+    if (at < 0 || !task.webViewLink) {
+      continue;
+    }
+    entities.push({ type: "text_link", offset: at + 2, length: task.title.length, url: task.webViewLink });
+    from = at + 2 + task.title.length;
+  }
+  return entities;
+}
+
 /** Ticker message for a one-off reminder: `⏰ 15:00 Call the bank`. */
 export function reminderAlertText(event: AgendaEvent, missed = false): string {
   const start = sgtParts(new Date(event.start));

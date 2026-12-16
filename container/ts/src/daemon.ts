@@ -75,12 +75,8 @@ import {
 } from "./nudges/callbacks.js";
 import {
   REMINDER_PREFIX,
-  TASK_PREFIX,
   applyReminderCallback,
-  applyTaskCallback,
   parseReminderCallback,
-  parseTaskCallback,
-  replaceTaskRow,
 } from "./reminders/callbacks.js";
 import { patchCachedEvent, reminderTickerState, startReminderTicker, stopReminderTicker } from "./reminders/ticker.js";
 import { isHomeChat } from "./telegram/home_chat.js";
@@ -955,40 +951,6 @@ async function handleReminderCallback(
   }
 }
 
-/** `tk:` complete / move-to-tomorrow on a task button; the tapped row is swapped for its outcome. */
-async function handleTaskCallback(
-  api: TelegramApi,
-  update: NonNullable<TelegramUpdate["callback_query"]>,
-  data: string,
-): Promise<void> {
-  const parsed = parseTaskCallback(data.slice(TASK_PREFIX.length));
-  if (!parsed) {
-    await api.answerCallback(update.id, EXPIRED_TEXT);
-    return;
-  }
-  if (parsed.action === "noop") {
-    await api.answerCallback(update.id);
-    return;
-  }
-  const chatId = update.message?.chat.id;
-  const messageId = update.message?.message_id;
-  const keyboard = (update.message?.reply_markup?.inline_keyboard ?? []).map((row) =>
-    row.map((button) => ({ text: button.text, callback_data: button.callback_data ?? "" })),
-  );
-  const tapped = keyboard.find((row) => row.some((button) => button.callback_data === data));
-  try {
-    const outcome = await applyTaskCallback(parsed, tapped?.[0]?.text ?? "task");
-    if (chatId !== undefined && messageId !== undefined && tapped) {
-      await api.editMessageReplyMarkup(chatId, messageId, {
-        inline_keyboard: replaceTaskRow(keyboard, parsed.taskId, outcome.row),
-      });
-    }
-    await api.answerCallback(update.id, outcome.toast);
-  } catch (error) {
-    console.error("task_callback_failed", error instanceof Error ? error.message : String(error));
-    await api.answerCallback(update.id, "Google update failed");
-  }
-}
 
 export async function handleCallback(
   api: TelegramApi,
@@ -1013,10 +975,6 @@ export async function handleCallback(
   }
   if (data.startsWith(REMINDER_PREFIX)) {
     await handleReminderCallback(api, update, data);
-    return;
-  }
-  if (data.startsWith(TASK_PREFIX)) {
-    await handleTaskCallback(api, update, data);
     return;
   }
   if (await handleNudgeCallback(api, update, data)) {
