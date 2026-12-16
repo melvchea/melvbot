@@ -3,6 +3,8 @@ import { ProviderHttpError } from "./http_error.js";
 export const FIRECRAWL_ENV_KEY = "FIRECRAWL_API_KEY";
 export const FIRECRAWL_BASE_URL = "https://api.firecrawl.dev/v2";
 export const FIRECRAWL_TIMEOUT_MS = 15_000;
+/** Oldest copy Firecrawl may serve from its own cache (its default is 2 days); matches WEB_FETCH_CACHE_MS. */
+export const FIRECRAWL_MAX_AGE_MS = 60 * 60_000;
 
 async function post(path: string, body: unknown, timeoutMs: number): Promise<Record<string, unknown>> {
   const apiKey = process.env[FIRECRAWL_ENV_KEY]?.trim();
@@ -27,7 +29,7 @@ async function post(path: string, body: unknown, timeoutMs: number): Promise<Rec
 
 /** Firecrawl main-content markdown for one URL (POST /v2/scrape); null when the page has no text. */
 export async function scrapeViaFirecrawl(url: string, timeoutMs: number): Promise<{ title: string; markdown: string } | null> {
-  const data = await post("/scrape", { url, formats: ["markdown"], onlyMainContent: true }, timeoutMs);
+  const data = await post("/scrape", { url, formats: ["markdown"], onlyMainContent: true, maxAge: FIRECRAWL_MAX_AGE_MS }, timeoutMs);
   const page = data.data as { markdown?: unknown; metadata?: { title?: unknown } } | undefined;
   const markdown = typeof page?.markdown === "string" ? page.markdown.trim() : "";
   if (!markdown) {

@@ -8,6 +8,7 @@ import {
   isAllowedCliCall,
   toolReadRule,
   webFetch,
+  webFetchMany,
   WEB_FETCH_MAX_BYTES,
   isHostileHost,
   deprioritiseHostile,
@@ -144,8 +145,9 @@ test("webFetch: Firecrawl, then Bright Data HTML, then in-process", async (t) =>
     clearWebCaches();
     const hosts: string[] = [];
     await withFetch(
-      (url) => {
+      (url, init) => {
         hosts.push(url.host);
+        assert.equal(JSON.parse(String(init?.body)).maxAge, 60 * 60_000);
         return jsonResponse(FIRECRAWL_SCRAPE_OK("Body text"));
       },
       async () => {
@@ -154,6 +156,17 @@ test("webFetch: Firecrawl, then Bright Data HTML, then in-process", async (t) =>
       },
     );
     assert.deepEqual(hosts, ["api.firecrawl.dev"]);
+  });
+  await t.test("find returns a section beyond the page cap, which a plain read cuts off", async () => {
+    clearWebCaches();
+    const long = `${"filler line\n\n".repeat(4000)}## Fees\n\nAnnual fee: $42`;
+    await withFetch(
+      () => jsonResponse(FIRECRAWL_SCRAPE_OK(long)),
+      async () => {
+        assert.doesNotMatch(await webFetchMany(["https://example.com/long"]), /Annual fee/);
+        assert.match(await webFetchMany(["https://example.com/long"], "annual fee"), /## Fees\n\nAnnual fee: \$42$/);
+      },
+    );
   });
   await t.test("Firecrawl quota (402) or empty markdown falls through to Bright Data, whose HTML is extracted", async () => {
     for (const firecrawl of [() => jsonResponse({ success: false }, 402), () => jsonResponse(FIRECRAWL_SCRAPE_OK(""))]) {

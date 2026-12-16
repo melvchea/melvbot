@@ -536,7 +536,7 @@ async function runWebFetch(args: ToolArgs, state: McpTurnState): Promise<ToolRes
     return textResult(refusal, true);
   }
   return guarded(async () => {
-    const text = await webFetchMany(urls);
+    const text = await webFetchMany(urls, typeof args.find === "string" ? args.find : undefined);
     state.untrustedContentSeen = true;
     rememberUrls(state, text);
     return text;
@@ -669,6 +669,7 @@ export function buildMelvbotMcpServer(stateOrGetter: McpTurnState | (() => McpTu
         "web_search",
         "Search the public web. Use for reviews, forums, LinkedIn posts, pricing comparisons, and current facts. " +
           `Batch related searches into ONE call with \`queries\` (up to ${WEB_SEARCH_MAX_QUERIES}, run in parallel, results grouped per query) instead of sequential calls; \`query\` still works for one. ` +
+          'To target a search use operators: site:example.com, filetype:pdf, "exact phrase". ' +
           "Answer simple facts (prices, dates, yes/no, opening hours) from the result snippets; only call web_fetch when snippets are insufficient. " +
           "Open-research turns may already include a prefetched `<untrusted source=\"web_search\">` block — synthesize from that; " +
           "call again only if you need another angle.",
@@ -688,8 +689,9 @@ export function buildMelvbotMcpServer(stateOrGetter: McpTurnState | (() => McpTu
         "web_fetch",
         "Fetch public http(s) pages and return their text. Slow (up to 12s per URL): use only when search snippets are insufficient. " +
           "Pass the 2-3 best URLs in one call via `urls` (max 3, fetched in parallel, output budget split between them); `url` still works for one page. " +
+          "For one fact on a long page, pass `find` (keywords) to get the matching sections instead of the start of the page. " +
           "Paywalled/bot-hostile sites (investing.com, bloomberg.com, wsj.com, ft.com, barrons.com, seekingalpha.com) are refused and failures or timeouts are listed: use another result instead of retrying the same URL.",
-        { url: z.string().optional(), urls: z.array(z.string()).max(3).optional() },
+        { url: z.string().optional(), urls: z.array(z.string()).max(3).optional(), find: z.string().optional() },
         webTimed(runWebFetch),
       ),
       tool(

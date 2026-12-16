@@ -4,6 +4,7 @@
 
 ### changes
 
+- `web_fetch` takes an optional `find` (keywords) that returns the matching sections of a long page instead of its start; Firecrawl may serve copies at most 1h old (was 2 days); the `web_search` description names search operators
 - `Dockerfile.node` has a `HEALTHCHECK` (`melvbot doctor` every 5 min); CI gained shellcheck, hadolint and dependency-review jobs plus a weekly Trivy and Scorecard workflow; `ddeploy` refuses a dirty tracked tree, tags `melvbot-ts:<sha>` and prints its run time
 - web pages are cached 1h by normalised URL in the conversation DB (`page_cache`) and in memory; `webFetch` and the Telegram web_fetch tool share it; errors and empty pages are not cached
 - remove the `melvbot web`, `digest` and `ask` commands and the host `digest`, `webx` and `coder` helpers

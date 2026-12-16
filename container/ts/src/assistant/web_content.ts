@@ -121,6 +121,46 @@ export function capText(text: string, maxChars = WEB_FETCH_MAX_CHARS): string {
   return `${text.slice(0, cut).trimEnd()}\n\n[truncated: ${text.length - cut} more chars omitted]`;
 }
 
+const FIND_BLOCK_MAX_CHARS = 2_000;
+
+/**
+ * The blocks of `text` that mention words of `find`, best matches first until `maxChars` is filled, returned
+ * in page order under their nearest heading. Falls back to the head of the page when nothing matches.
+ */
+export function findSections(text: string, find: string, maxChars = WEB_FETCH_MAX_CHARS): string {
+  if (text.length <= maxChars) {
+    return text;
+  }
+  const phrase = find.trim().toLowerCase();
+  const terms = [...new Set(phrase.split(/\s+/).filter((t) => t.length > 1))];
+  const blocks = text.split(/\n{2,}/).flatMap((b) => (b.length > FIND_BLOCK_MAX_CHARS ? b.split("\n") : [b]));
+  let heading = -1;
+  const matches = blocks.flatMap((block, index) => {
+    if (block.startsWith("#")) {
+      heading = index;
+    }
+    const lower = block.toLowerCase();
+    const score = terms.filter((t) => lower.includes(t)).length + (phrase && lower.includes(phrase) ? terms.length : 0);
+    return score > 0 ? [{ index, heading, score }] : [];
+  });
+  const keep = new Set<number>();
+  const note = `[sections matching "${find.trim()}" from a ${text.length}-char page]`;
+  let used = note.length;
+  for (const match of matches.sort((a, b) => b.score - a.score || a.index - b.index)) {
+    // the block after a match often holds the value (a heading's body, a label's figure)
+    for (const i of [match.heading, match.index, match.index + 1]) {
+      if (i >= 0 && i < blocks.length && !keep.has(i) && used + blocks[i].length + 2 <= maxChars) {
+        keep.add(i);
+        used += blocks[i].length + 2;
+      }
+    }
+  }
+  if (keep.size === 0) {
+    return `[no section matches "${find.trim()}"; start of page follows]\n\n${capText(text, maxChars)}`;
+  }
+  return [note, ...[...keep].sort((a, b) => a - b).map((i) => blocks[i])].join("\n\n");
+}
+
 /** Small in-memory TTL cache that also dedupes concurrent calls and drops rejected promises. */
 export class TtlCache<T> {
   private readonly entries = new Map<string, { value: Promise<T>; storedAt: number }>();

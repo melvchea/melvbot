@@ -13,7 +13,7 @@ import { fetchHtmlViaBrightData } from "./providers/brightdata.js";
 import { scrapeViaFirecrawl } from "./providers/firecrawl.js";
 import { type PromptCatalog, readRule } from "./prompt_files.js";
 import { clearPageCache, getPageCache, putPageCache, type PageCacheRow } from "./conversation_store.js";
-import { capText, htmlToMarkdown, TtlCache, WEB_FETCH_MAX_CHARS } from "./web_content.js";
+import { capText, findSections, htmlToMarkdown, TtlCache, WEB_FETCH_MAX_CHARS } from "./web_content.js";
 import { withWebQuota } from "./web_quota.js";
 
 const execFileAsync = promisify(execFile);
@@ -489,7 +489,7 @@ export function clearWebCaches(): void {
   clearPageCache();
 }
 
-/** Fetches a public http(s) URL as capped markdown. Cached for WEB_FETCH_CACHE_MS by URL without its #fragment. */
+/** Fetches a public http(s) URL as markdown (up to WEB_FETCH_MAX_BYTES; webFetchMany cuts it to the reply budget). Cached for WEB_FETCH_CACHE_MS by URL without its #fragment. */
 export async function webFetch(rawUrl: string): Promise<WebFetchResult> {
   return fetchCache.get(new URL(rawUrl).toString().replace(/#.*$/, ""), () => loadPage(rawUrl));
 }
@@ -537,7 +537,7 @@ export async function guardFetchUrl(rawUrl: string): Promise<void> {
 
 function htmlResult(html: string, url: string): WebFetchResult | null {
   const markdown = htmlToMarkdown(html, url).trim();
-  return markdown ? { url, contentType: "text/markdown", text: capText(markdown) } : null;
+  return markdown ? { url, contentType: "text/markdown", text: markdown } : null;
 }
 
 function isTimeout(error: unknown): boolean {
@@ -558,7 +558,7 @@ async function fetchUncached(rawUrl: string): Promise<WebFetchResult> {
       cap: WEB_FETCH_PROVIDER_MS,
       run: async (timeoutMs) => {
         const page = await withWebQuota("firecrawl", () => scrapeViaFirecrawl(rawUrl, timeoutMs));
-        return page ? { url: rawUrl, contentType: "text/markdown", text: capText(page.title ? `# ${page.title}\n\n${page.markdown}` : page.markdown) } : null;
+        return page ? { url: rawUrl, contentType: "text/markdown", text: (page.title ? `# ${page.title}\n\n${page.markdown}` : page.markdown).slice(0, WEB_FETCH_MAX_BYTES) } : null;
       },
     },
     {
@@ -596,10 +596,11 @@ async function fetchUncached(rawUrl: string): Promise<WebFetchResult> {
 }
 
 /**
- * Fetches up to WEB_FETCH_MAX_URLS pages in parallel; the shared char budget is split per page.
+ * Fetches up to WEB_FETCH_MAX_URLS pages in parallel; the shared char budget is split per page. With `find`,
+ * a page over its share returns the matching sections instead of its start.
  * Returns the successful pages plus a brief failure list. Throws only when every URL failed.
  */
-export async function webFetchMany(rawUrls: readonly string[]): Promise<string> {
+export async function webFetchMany(rawUrls: readonly string[], find?: string): Promise<string> {
   const urls = [...new Set(rawUrls)].slice(0, WEB_FETCH_MAX_URLS);
   if (urls.length === 0) {
     throw new Error("web_fetch requires at least one url");
@@ -610,7 +611,8 @@ export async function webFetchMany(rawUrls: readonly string[]): Promise<string> 
   const failures: string[] = [];
   settled.forEach((r, i) => {
     if (r.status === "fulfilled") {
-      pages.push(urls.length === 1 ? capText(r.value.text, perPage) : `## ${r.value.url}\n${capText(r.value.text, perPage)}`);
+      const body = find?.trim() ? findSections(r.value.text, find, perPage) : capText(r.value.text, perPage);
+      pages.push(urls.length === 1 ? body : `## ${r.value.url}\n${body}`);
     } else {
       const msg = r.reason instanceof Error ? r.reason.message : String(r.reason);
       failures.push(`- ${urls[i]}: ${msg}`);
@@ -664,7 +666,7 @@ async function fetchInProcess(rawUrl: string, timeoutMs = WEB_FETCH_TIMEOUT_MS):
         throw new Error(`${rawUrl} is ${contentType.split(";")[0]}, not text — use the search snippet or another result`);
       }
       const raw = await readCappedText(response, WEB_FETCH_MAX_BYTES);
-      const text = capText(contentType.includes("html") ? htmlToMarkdown(raw, current.toString()) : raw);
+      const text = contentType.includes("html") ? htmlToMarkdown(raw, current.toString()) : raw;
       return { url: current.toString(), contentType, text };
     }
     throw new Error(`too many redirects fetching ${rawUrl}`);
