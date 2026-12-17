@@ -295,6 +295,9 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
   let status: RunTurnResult["status"] = "ok";
   let route = "claude";
 
+  // Web-research turns run Sonnet so follow-up searches and fetches get done.
+  const webThink = interactive && searchQuery !== null;
+  const thinkRule = trigger.rule ?? (webThink ? "web" : null);
   const turnOptions = {
     chatKey: options.chatKey,
     model: assistantToml.model,
@@ -309,7 +312,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     untrustedPrefetchApplied,
     userMessage: options.prompt,
     blockWeb: options.blockWeb,
-    think: trigger.think,
+    think: trigger.think || webThink,
     dbPath,
   };
   try {
@@ -356,7 +359,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
       ms: Date.now() - startedAt,
       status: options.signal.aborted ? "aborted" : "error",
       thinking: false,
-      thinkRule: trigger.rule,
+      thinkRule,
     });
     throw error;
   }
@@ -391,7 +394,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     cacheReadTokens: outcome.cacheReadTokens,
     cacheWriteTokens: outcome.cacheWriteTokens,
     thinking: outcome.thinkingRan ?? false,
-    thinkRule: trigger.rule,
+    thinkRule,
     model: outcome.model,
     preMs,
     toolMs: outcome.toolMs,

@@ -154,6 +154,8 @@ test("think trigger: prefix is stripped, prose rule triggers, a short plain mess
       assert.equal((await run(text)).think, false, text);
     }
     assert.equal((await run("think: yes")).think, true);
+    // Web-research turns (open-web phrasing, no prose rule) escalate so Sonnet follows through.
+    assert.equal((await run("what do people say about the new kopi shop")).think, true);
     assert.equal((await run("remind me to buy milk")).think, false);
     assert.equal((await run("add this to my note")).think, false);
     assert.equal((await run("update my house rules")).think, false);
@@ -164,7 +166,7 @@ test("think trigger: prefix is stripped, prose rule triggers, a short plain mess
     assert.equal((await run(`update and save note trip ${pasted}`)).think, false);
     assert.equal((await run(`summarise this ${pasted}`)).think, true);
     const turns = recentTurns(1, dbPath);
-    assert.deepEqual(turns.map((t) => t.thinkRule), ["prefix", "compare", null, null, null, null, null, "prefix", null, null, null, null, null, null, "long"]);
+    assert.deepEqual(turns.map((t) => t.thinkRule), ["prefix", "compare", null, null, null, null, null, "prefix", "web", null, null, null, null, null, null, "long"]);
     assert.equal(turns[0].model, "claude-sonnet-5-5");
   });
 });
