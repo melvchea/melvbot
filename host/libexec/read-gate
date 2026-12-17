@@ -20,7 +20,8 @@ Read)
 Bash)
   cmd=$(jq -r '.tool_input.command // ""' <<<"$in")
   # not logged: read-gate.tsv counts context dumps only
-  git_write=$'(^|[;&|\n])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|push)($|[^[:alnum:]_-])'
+  # env assignments before git and global options (-c k=v, -C dir, --no-pager) after it still count
+  git_write=$'(^|[;&|(`{\n])[[:space:]]*([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+(commit|push)($|[^[:alnum:]_-])'
   # quoted text is data (a search pattern, a message), not a command
   unquoted=$(sed -zE $'s/\'[^\']*\'|"(\\\\.|[^"\\\\])*"/_/g' <<<"$cmd")
   if [[ $unquoted =~ $git_write ]]; then

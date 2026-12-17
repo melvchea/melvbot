@@ -26,6 +26,10 @@ expect "git commit denied" deny "$(gate Bash '{"command":"git commit -am x"}')"
 expect "chained git push denied" deny "$(gate Bash '{"command":"cd r && git -C r push 2>&1"}')"
 expect "quoted mention allowed" allow "$(gate Bash '{"command":"rg -n \"commit|git push\" . ; echo '\''x; git commit'\''"}')"
 expect "push after quoted -C dir denied" deny "$(gate Bash '{"command":"git -C \"a b\" push"}')"
+for c in "git -c a=b push" "git --no-pager push" "git -C r -c a=b commit -m x" "(git push)" "X=1 git push"; do
+  expect "${c} denied" deny "$(gate Bash "{\"command\":\"${c}\"}")"
+done
+expect "git stash push allowed" allow "$(gate Bash '{"command":"git --no-pager stash push"}')"
 expect "git pull allowed" allow "$(gate Bash '{"command":"git pull --rebase"}')"
 [ "$(wc -l <"${tmp}/melvbot/read-gate.tsv")" = 3 ] || { echo "FAIL: each deny logs one row" >&2; exit 1; }
 echo ok

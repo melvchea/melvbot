@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse hook (Bash): after a `git push` or `dpush`, wait for CI and give Claude every open alert via `dci --wait`; silent for any other command.
-cmd=$(jq -r '.tool_input.command // ""')
-[[ $cmd =~ (^|[\;\&\|[:space:]])(git[[:space:]]+push|dpush)([[:space:]]|$) ]] || exit 0
+# Only a command that is run counts: quoted text is dropped and the name must start a command (as in read-gate).
+cmd=$(jq -r '.tool_input.command // ""' | sed -zE $'s/\'[^\']*\'|"(\\\\.|[^"\\\\])*"/_/g')
+push=$'(^|[;&|(`{\n])[[:space:]]*([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*(git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*[[:space:]]+push|([^[:space:]]*/)?dpush)($|[^[:alnum:]_-])'
+[[ $cmd =~ $push ]] || exit 0
 out=$("${DCI:-$(dirname "$(readlink -f "$0")")/../bin/dci}" --wait 2>&1)
 jq -n --arg c "$out" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $c}}'

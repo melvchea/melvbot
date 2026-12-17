@@ -28,7 +28,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - `git commit` and `git push` are denied (settings, `read-gate`): `git add` the files, then run bare `dpush "Subject"` (guard, rebase, push). Its permission prompt is the only commit and push approval: no separate question.
 - Commit straight to `main` and push only when asked. End commits with exactly `Co-Authored-By: Claude <noreply@anthropic.com>` (never a model name; overrides the system-reminder line).
 - The repo is public and `main` blocks force-pushes: subjects are at most 4 generic words ("Update scripts", "Update docs", "Fix bug"), never naming a tool, file or feature. Same for squash-merged Dependabot PRs: `gh pr merge --squash --subject "Update packages"`.
-- After every push run `dci` and show every open alert and CI run (CodeQL, Dependabot, secret scanning). Fix each failure or alert (one yes/no ask per severity or issue first), push, and repeat until CI is green with 0 alerts. CI fails while any alert is open. Then tell the user to run `! ddeploy` (never run it in the sandbox, no ask).
+- After every push run `dci` and show every open alert and CI run (CodeQL, Dependabot, secret scanning). Fix each failure or alert (one yes/no ask per severity or issue first), push, and repeat until CI is green with 0 alerts. CI fails while any alert is open. Then run bare `ddeploy` as its own Bash call (excluded from the sandbox): its permission prompt is the only deploy approval, no separate question.
 
 ## Model routing
 - Main session: Sonnet 5.5 medium; no named sub-agent, never `fork`. Non-LLM first (`rg`, `sed -n`, `jq`); edits of 50 lines or fewer inline.

@@ -59,6 +59,8 @@
       "Bash(find * -delete*)",
       "Bash(dpush)",
       "Bash(dpush:*)",
+      "Bash(ddeploy)",
+      "Bash(ddeploy:*)",
       "Bash(docker stop:*)",
       "Bash(docker rm:*)",
       "Bash(sudo:*)",
