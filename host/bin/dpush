@@ -12,7 +12,7 @@ if [[ $# -eq 1 ]]; then
   words=$(wc -w <<<"$subject")
   { [[ $subject != *$'\n'* ]] && ((words >= 1 && words <= 4)); } || { echo 'dpush: subject must be 1-4 words on one line' >&2; exit 2; }
   if git diff --cached --quiet; then
-    if [[ -n $(git log --oneline @{u}..HEAD 2>/dev/null) ]]; then echo 'dpush: nothing staged, but commits are unpushed: run bare dpush (outside the sandbox)' >&2; else echo 'dpush: nothing staged' >&2; fi
+    if [[ -n $(git log --oneline '@{u}..HEAD' 2>/dev/null) ]]; then echo 'dpush: nothing staged, but commits are unpushed: run bare dpush (outside the sandbox)' >&2; else echo 'dpush: nothing staged' >&2; fi
     exit 1
   fi
   git commit -q -m "$subject" -m 'Co-Authored-By: Claude <noreply@anthropic.com>'

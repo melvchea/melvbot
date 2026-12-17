@@ -111,6 +111,10 @@
           {
             "type": "command",
             "command": "bash $HOME/melvbot-storage/host/libexec/prose-ask-gate"
+          },
+          {
+            "type": "command",
+            "command": "bash $HOME/melvbot-storage/host/libexec/ddeploy-gate"
           }
         ]
       }
