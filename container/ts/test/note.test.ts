@@ -33,7 +33,7 @@ test("house-rules write over 1600 chars is refused when it grows the body, allow
   assert.doesNotThrow(() => assertHouseRulesSize("house-rules", "x".repeat(1601), "x".repeat(1601)));
 });
 
-test("replaceNoteSection requires a known note and --expect-rev before writing", async () => {
+test("replaceNoteSection rejects a bad slug or a heading that is not one ## line", async () => {
   await assert.rejects(() => replaceNoteSection("Bad Slug", "## Rules", "x", "rev"), /lowercase hyphenated/);
   await assert.rejects(() => replaceNoteSection("ok-slug", "Rules", "x", "rev"), /single "## Title" line/);
 });

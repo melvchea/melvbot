@@ -1027,6 +1027,28 @@ export async function handleCallback(
   await api.answerCallback(update.id);
 }
 
+/** Handles one update; anything outside the home chat is dropped. Errors are logged so the poll loop keeps going. */
+export async function handleUpdate(api: TelegramApi, update: TelegramUpdate): Promise<void> {
+  const chatId = update.callback_query?.message?.chat.id ?? (update.message ?? update.edited_message)?.chat.id;
+  if (!isHomeChat(chatId)) {
+    return;
+  }
+  try {
+    if (update.callback_query) {
+      console.log("telegram_callback", update.update_id);
+      await handleCallback(api, update.callback_query);
+    } else if (update.message) {
+      console.log("telegram_update", update.update_id);
+      await handleIncoming(api, update.message);
+    } else if (update.edited_message?.location) {
+      // Live location moves arrive as edits; other edited messages are ignored.
+      writeSharedLocation(update.edited_message.location);
+    }
+  } catch (error) {
+    console.error("update failed", error);
+  }
+}
+
 export async function pollLoop(api: TelegramApi): Promise<void> {
   releaseOrphanTurnLock();
   await sweepInflightProgressOnBoot(api);
@@ -1045,25 +1067,7 @@ export async function pollLoop(api: TelegramApi): Promise<void> {
     }
     for (const update of updates) {
       offset = update.update_id + 1;
-      const chatId = update.callback_query?.message?.chat.id ?? (update.message ?? update.edited_message)?.chat.id;
-      if (!isHomeChat(chatId)) {
-        writeLastUpdateId(update.update_id);
-        continue;
-      }
-      try {
-        if (update.callback_query) {
-          console.log("telegram_callback", update.update_id);
-          await handleCallback(api, update.callback_query);
-        } else if (update.message) {
-          console.log("telegram_update", update.update_id);
-          await handleIncoming(api, update.message);
-        } else if (update.edited_message?.location) {
-          // Live location moves arrive as edits; other edited messages are ignored.
-          writeSharedLocation(update.edited_message.location);
-        }
-      } catch (error) {
-        console.error("update failed", error);
-      }
+      await handleUpdate(api, update);
       writeLastUpdateId(update.update_id);
       if (restartRequested) {
         // Offset is persisted above, so the ,r is not redelivered; non-zero exit makes Docker (restart: unless-stopped) restart us.

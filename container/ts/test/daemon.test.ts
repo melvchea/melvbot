@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { tempDbPath } from "./helpers/temp.js";
+import { setMelvbotEnv } from "./helpers/env.js";
 import { stubFetch } from "./helpers/fetch.js";
 
 process.env.MELVBOT_ASSISTANT_CONVERSATION_DB = tempDbPath();
@@ -9,25 +10,35 @@ process.env.MELVBOT_ASSISTANT_CONVERSATION_DB = tempDbPath();
 import { TelegramApi } from "../src/telegram/api.js";
 import { TelegramOutbox } from "../src/telegram/outbox.js";
 import { clearAllConfirmations, createConfirmation, latestPendingConfirmationCode } from "../src/assistant/confirm.js";
-import { handleCallback, handleIncoming } from "../src/daemon.js";
+import { handleCallback, handleIncoming, handleUpdate } from "../src/daemon.js";
 import { isConfirmYes } from "../src/telegram/prose_intercept.js";
 import { EMPTY_INLINE_KEYBOARD } from "../src/telegram/progress_edits.js";
 
 const CONFIRM_YES_PREFIX = "cfy:";
 
-test("expired or repeat confirm tap only toasts and never edits the message", async () => {
+test("a message from another chat is dropped; the home chat's is handled", async (t) => {
+  t.after(setMelvbotEnv({ MELVBOT__TRANSPORTS__TELEGRAM__CHAT_ID: undefined, TELEGRAM_CHAT_ID: "42" }));
+  clearAllConfirmations();
+  const sent: unknown[][] = [];
+  const api = { sendMessage: async (...args: unknown[]) => void sent.push(args) } as unknown as TelegramApi;
+  for (const chat of [43, 42]) {
+    createConfirmation(`telegram:${chat}`, "cron delete", {}, "Delete job?");
+    await handleUpdate(api, { update_id: chat, message: { message_id: 5, chat: { id: chat }, from: { id: 7 }, text: "yes" } });
+  }
+  assert.deepEqual(sent, [[42, "Confirmed."]]);
+  assert.ok(latestPendingConfirmationCode("telegram:43"));
+});
+
+test("a Confirm tap from a chat that does not own the action runs nothing", async () => {
+  clearAllConfirmations();
+  const { code } = createConfirmation("telegram:42", "cron delete", {}, "Delete job?");
   const calls: unknown[][] = [];
   const api = {
     editMessageText: async (...args: unknown[]) => void calls.push(["edit", ...args]),
     answerCallback: async (...args: unknown[]) => void calls.push(["answer", ...args]),
   } as unknown as TelegramApi;
-  await handleCallback(api, {
-    id: "cb1",
-    from: { id: 7 },
-    data: `${CONFIRM_YES_PREFIX}nosuchcode`,
-    message: { message_id: 9, chat: { id: 42 } },
-  });
-  assert.deepEqual(calls, [["answer", "cb1", "Expired or already used"]]);
+  await handleCallback(api, { id: "cb1", from: { id: 7 }, data: `${CONFIRM_YES_PREFIX}${code}`, message: { message_id: 9, chat: { id: 43 } } });
+  assert.deepEqual(calls, [["answer", "cb1", "expired"]]);
 });
 
 test("confirm tap strips the keyboard first, then a repeat tap leaves the result", async () => {

@@ -24,7 +24,9 @@ Add a test for:
 - routing and fallback (intercepts, provider fallback, session resume)
 - scheduling and timing
 
-For each, write one happy path plus the key failure case. Parsers of third-party formats (Kagi markup, provider JSON, Telegram payloads) get a test against a captured, scrubbed sample; live behaviour is covered by `doctor --probe`, not tests. Do not add tests for formatting or wording, log text, trivial helpers, or near-duplicates of an existing test. Prefer extending a test over adding a file. A test earns its place only if it catches a bug no other test catches: name that bug first, and extend the existing test if one already covers it. When you change code, update or delete tests that no longer protect anything in the same commit; prune trivial and duplicate tests on every change, but don't fold tests together just to cut the count. The Kagi fixture is `ts/test/fixtures/kagi_results.html`.
+For each, write one happy path plus the key failure case. Parsers of third-party formats (Kagi markup, provider JSON, Telegram payloads) get a test against a captured, scrubbed sample; live behaviour is covered by `doctor --probe`, not tests. Do not add tests for formatting or wording, log text, trivial helpers, or near-duplicates of an existing test. Prefer extending a test over adding a file. A test earns its place only if it catches a bug no other test catches: name that bug first, extend the existing test if one already covers it, and break the code once to see the new test fail. When you change code, update or delete tests that no longer protect anything in the same commit; prune trivial and duplicate tests on every change, but don't fold tests together just to cut the count. The Kagi fixture is `ts/test/fixtures/kagi_results.html`.
+
+Host script tests are `host/libexec/test_*.sh`; CI runs them in the shellcheck job.
 
 Deploy with `ddeploy` (typecheck, tests, `dbuild`, compose up, doctor probe; see the [host README](https://github.com/melvchea/melvbot/blob/main/host/README.md)). Manually:
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { allMessages, recentTurns } from "../../src/assistant/conversation_store.js";
@@ -56,7 +57,13 @@ test("runTurn persists an audit-only user and assistant record for the chat; cro
         { chatKey: null, prompt: "hi", signal: new AbortController().signal, source: "cron" },
         { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
       );
-      assert.equal(allMessages("some-other-chat", dbPath).length, 0);
+      const db = new DatabaseSync(dbPath);
+      try {
+        const tables = ["messages", "claude_sessions"].map((name) => (db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get() as { n: number }).n);
+        assert.deepEqual(tables, [0, 0]);
+      } finally {
+        db.close();
+      }
     });
   }
 });

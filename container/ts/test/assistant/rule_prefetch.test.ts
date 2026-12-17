@@ -37,3 +37,13 @@ test("fetchYahooQuotes wraps as untrusted, skips failed symbols, null when all f
 });
 
 // Regression: Yahoo 429s full Chrome UA strings, so the DCA Bonds bullet silently fell back to model text.
+test("Yahoo requests never send a full browser User-Agent", async () => {
+  const agents: string[] = [];
+  await fetchYahooQuotes(["^TNX"], (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    agents.push(new Headers(init?.headers).get("user-agent") ?? "");
+    return Response.json(chartFixture([4, 4.1]));
+  }) as typeof fetch);
+  assert.equal(agents.length, 1);
+  assert.ok(agents[0]);
+  assert.doesNotMatch(agents[0], /Chrome|AppleWebKit/);
+});

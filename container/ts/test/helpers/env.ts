@@ -16,13 +16,3 @@ export function setMelvbotEnv(vars: EnvVars): () => void {
   assign(vars);
   return () => assign(Object.fromEntries(previous));
 }
-
-/** Runs `fn` with env vars set, restoring them afterwards. */
-export async function withMelvbotEnv<T>(vars: EnvVars, fn: () => T | Promise<T>): Promise<T> {
-  const restore = setMelvbotEnv(vars);
-  try {
-    return await fn();
-  } finally {
-    restore();
-  }
-}

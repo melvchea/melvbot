@@ -151,6 +151,11 @@ jobs:
       - name: Shellcheck
         run: git ls-files -z '*.sh' 'host/bin/*' 'host/libexec/*' | xargs -0 grep -lZ '^#!.*sh' | xargs -0 shellcheck --severity=warning
 
+      - name: Host script tests
+        run: |
+          ln -s "$GITHUB_WORKSPACE" "$HOME/melvbot-storage"
+          for t in host/libexec/test_*.sh; do echo "$t"; bash "$t"; done
+
       - name: Hadolint
         run: |
           docker build -q -t hadolint .github/ci/hadolint

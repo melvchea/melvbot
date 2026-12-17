@@ -28,13 +28,6 @@ test("consumeConfirmation reloads from sqlite after the cache is cleared, is sin
   assert.equal(loaded?.code, confirmation.code);
   assert.equal(consumeConfirmation(confirmation.code), null);
   clearAllConfirmations();
-  const once = createConfirmation("chat-1", "note delete", { slug: "phone-buy" }, "Delete note phone-buy?");
-  const first = consumeConfirmation(once.code);
-  assert.ok(first);
-  assert.equal(first?.action, "note delete");
-  const second = consumeConfirmation(once.code);
-  assert.equal(second, null, "a code must not be usable twice");
-  clearAllConfirmations();
   const now = 1_000_000;
   const expiring = createConfirmation("chat-1", "cron delete", { id: "job-1" }, "Delete this job?", now);
   const result = consumeConfirmation(expiring.code, now + CONFIRM_TTL_MS + 1);

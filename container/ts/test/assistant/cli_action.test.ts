@@ -23,6 +23,21 @@ test("google and sheet writes use the full verb for confirm and the injection gu
   assert.equal(cliAction(["cron", "delete", "job"]), "cron delete");
 });
 
+test("every delete, void and rule change needs Confirm, from the argv the model sends", () => {
+  for (const argv of [
+    ["note", "delete", "trip"],
+    ["sheet", "spend", "void", "1"],
+    ["sheet", "ev", "void", "1"],
+    ["sheet", "rules", "set", "owner1", "target", "1.00"],
+    ["sheet", "rules", "delete", "owner1", "notes"],
+    ["cron", "delete", "job"],
+    ["google", "tasks", "delete", "abc"],
+    ["google", "calendar", "delete", "abc"],
+  ]) {
+    assert.equal(actionRequiresConfirm(cliAction(argv) ?? ""), true, argv.join(" "));
+  }
+});
+
 test("telegram sheet create only queues a Confirm and never creates; cron is refused", async () => {
   const argv = ["sheet", "create", "Alt scenario", "--note", "bank-save", "--tab", "Spend:Category,Amount"];
   const state = newMcpTurnState("telegram", "chat-1", "create a new sheet", false);

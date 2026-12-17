@@ -34,12 +34,6 @@ export function withTempDb<T>(prefix: string, fn: (dbPath: string) => T | Promis
   return withTempDir(prefix, (dir) => fn(path.join(dir, "c.sqlite3")));
 }
 
-/** A DB path in a fresh temp dir plus its cleanup, for tests that wrap the DB in try/finally. */
-export function tempDbFile(prefix: string): { dbPath: string; cleanup: () => void } {
-  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
-  return { dbPath: path.join(dir, "c.sqlite3"), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
-}
-
 /** A DB path in a temp dir, removed at process exit; for synchronous fixtures. */
 export function tempDbPath(file = "c.sqlite3"): string {
   return path.join(tempDir("melvbot-test-"), file);

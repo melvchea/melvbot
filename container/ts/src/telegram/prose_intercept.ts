@@ -118,7 +118,7 @@ function isHit(value: unknown): boolean {
 /**
  * Ordered intercept table, shared by the dispatcher and wouldDispatchProseIntercept. Matchers are
  * whole-message anchored, so the order only matters for the rare phrase two regexes accept;
- * test/intercept_overlap.test.ts pins those.
+ * test/prose_intercept.test.ts pins what must and must not match.
  */
 const INTERCEPTS: Intercept[] = [
   entry("ocr", "text", (t) => matchOcrProse(t) || null, async ({ api, chatId, deps, state }) => {
