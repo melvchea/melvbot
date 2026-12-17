@@ -1,10 +1,11 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
+
+import { tempDir } from "./temp.js";
 
 /** Points MELVBOT_CONFIG_DIR at a temp profile.toml so tests never read the real one. */
 export function withProfile(text: string): void {
-  const dir = mkdtempSync(path.join(tmpdir(), "melvbot-profile-"));
+  const dir = tempDir("melvbot-profile-");
   writeFileSync(path.join(dir, "profile.toml"), text);
   process.env.MELVBOT_CONFIG_DIR = dir;
 }

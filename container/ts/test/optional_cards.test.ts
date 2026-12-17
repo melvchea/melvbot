@@ -6,14 +6,15 @@ import test from "node:test";
 import { parseRulesArgs } from "../src/sheet/cli.js";
 import { spendCycle } from "../src/sheet/spend_cycle.js";
 import { listSpend } from "../src/sheet/spend_list.js";
-import { resolveSpendCardAlias } from "../src/sheet/spend_prose.js";
+import { parseSpendAddDirective, resolveSpendCardAlias } from "../src/sheet/spend_prose.js";
+import { spendTelegramTotals } from "../src/sheet/spend_telegram.js";
 import { upsertSpend, voidSpend } from "../src/sheet/spend_write.js";
 import { setMelvbotEnv } from "./helpers/env.js";
 import { stubFetch } from "./helpers/fetch.js";
 import { googleHome } from "./helpers/google_home.js";
 import { FIXTURE_PROFILE, withProfile } from "./helpers/profile.js";
 
-withProfile(`${FIXTURE_PROFILE}card3 = "CardThree"\n`);
+withProfile(`${FIXTURE_PROFILE}card3 = "CardThree"\ncard4 = "CardFour"\n`);
 
 test("third card: names, 27th-26th cycle and its own rules Sheet", () => {
   const card = { owner: "owner1", card: "card3" } as const;
@@ -58,4 +59,19 @@ test("third card: add, list and void use the owner1b Sheet and ids above 2,000,0
     restoreDb();
     home.restore();
   }
+});
+
+const fourthCard = { owner: "owner1", card: "card4" } as const;
+
+test("fourth card: named in a store line, not swallowed into the merchant", () => {
+  for (const name of ["CardFour", "UOB CardFour"]) {
+    const parsed = parseSpendAddDirective(`store ${name} spend Hamasushi $59.46`);
+    assert.deepEqual(parsed?.card, fourthCard);
+    assert.deepEqual(parsed?.entries.map((entry) => [entry.merchant, entry.amount]), [["Hamasushi", "59.46"]]);
+  }
+});
+
+test("fourth card: calendar month cycle and totals without a target", () => {
+  assert.deepEqual(spendCycle(fourthCard, "2026-12-28"), { cycleStart: "2026-12-01", cycleEnd: "2026-12-31" });
+  assert.equal(spendTelegramTotals(59.46, 0, null), "Spent $59.46");
 });

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
+
+import { tempDir } from "./helpers/temp.js";
 
 const script = fileURLToPath(new URL("../../scripts/melvbot-docker-egress", import.meta.url));
 
 describe("melvbot-docker-egress apply", () => {
   it("upgrades the earlier rules and blocks private ranges per IP family", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "egress-"));
+    const dir = tempDir("egress-");
     const fake = (name: string, body: string) => {
       const file = path.join(dir, name);
       writeFileSync(file, `#!/bin/sh\n${body}\n`);

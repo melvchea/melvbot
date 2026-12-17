@@ -10,91 +10,59 @@ import { normalizeSpendCard, spendDedupeKey } from "../src/sheet/spend_cycle.js"
 import { findNearDuplicateSpend } from "../src/sheet/spend_dedupe.js";
 import { listSpend, listSpendAll } from "../src/sheet/spend_list.js";
 import { setMelvbotEnv } from "./helpers/env.js";
+import { fakeSheetTabs, TRANSACTIONS_HEAD } from "./helpers/fake_sheets.js";
 import { googleHome } from "./helpers/google_home.js";
 import { jsonResponse, stubFetch } from "./helpers/fetch.js";
 import { tempDir } from "./helpers/temp.js";
 
-test("listSpendAll groups non-voided entries by cycle, newest first", async () => {
-  const { restore: restoreEnv } = googleHome();
-  const head = ["id", "owner", "card", "spent_on", "merchant", "amount", "cycle_start", "cycle_end", "source_ref", "voided_at"];
+test("listSpendAll groups non-voided entries by cycle, newest first", async (t) => {
   const row = (id: string, spent: string, amount: string, start: string, end: string, voided = "") => [
     id, "owner1", "card1", spent, "Shop", amount, start, end, "", voided,
   ];
-  const tabs: Record<string, string[][]> = {
+  fakeSheetTabs(t, {
     Transactions: [
-      head,
+      TRANSACTIONS_HEAD,
       row("1", "2026-08-30", "10.00", "2026-08-27", "2026-09-26"),
       row("2", "2026-09-30", "20.50", "2026-09-27", "2026-10-26"),
       row("3", "2026-10-01", "5.25", "2026-09-27", "2026-10-26"),
       row("4", "2026-10-02", "99.00", "2026-09-27", "2026-10-26", "2026-10-03"),
     ],
     Rules: [["key", "value"], ["target", "500.00"]],
-  };
-  const stub = stubFetch((url) => {
-    const tab = decodeURIComponent(/values\/([^?]+)/.exec(url.href)![1]).replace(/'/g, "");
-    return { ok: true, status: 200, json: async () => ({ values: tabs[tab] }) } as Response;
   });
-  try {
-    const out = await listSpendAll({ owner: "owner1", card: "card1" });
-    assert.deepEqual(
-      out.cycles.map((c) => [c.cycle_start, c.total, c.headroom, c.entries.length]),
-      [["2026-09-27", "25.75", "474.25", 2], ["2026-08-27", "10.00", "490.00", 1]],
-    );
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  const out = await listSpendAll({ owner: "owner1", card: "card1" });
+  assert.deepEqual(
+    out.cycles.map((c) => [c.cycle_start, c.total, c.headroom, c.entries.length]),
+    [["2026-09-27", "25.75", "474.25", 2], ["2026-08-27", "10.00", "490.00", 1]],
+  );
 });
 
-test("listSpend returns the cycle's entries oldest date first", async () => {
-  const { restore: restoreEnv } = googleHome();
-  const head = ["id", "owner", "card", "spent_on", "merchant", "amount", "cycle_start", "cycle_end", "source_ref", "voided_at"];
+test("listSpend returns the cycle's entries oldest date first", async (t) => {
   const row = (id: string, spent: string) => [id, "owner1", "card1", spent, "Shop", "1.00", "2026-10-01", "2026-10-31", "", ""];
-  const tabs: Record<string, string[][]> = {
-    Transactions: [head, row("1", "2026-10-05"), row("2", "2026-10-02"), row("3", "2026-10-01")],
+  fakeSheetTabs(t, {
+    Transactions: [TRANSACTIONS_HEAD, row("1", "2026-10-05"), row("2", "2026-10-02"), row("3", "2026-10-01")],
     Rules: [["key", "value"], ["target", "500.00"]],
-  };
-  const stub = stubFetch((url) => {
-    const tab = decodeURIComponent(/values\/([^?]+)/.exec(url.href)![1]).replace(/'/g, "");
-    return { ok: true, status: 200, json: async () => ({ values: tabs[tab] }) } as Response;
   });
-  try {
-    const out = await listSpend({ owner: "owner1", card: "card1", cycleDate: "2026-10-06" });
-    assert.deepEqual(out.entries.map((e) => e.spent_on), ["2026-10-01", "2026-10-02", "2026-10-05"]);
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  const out = await listSpend({ owner: "owner1", card: "card1", cycleDate: "2026-10-06" });
+  assert.deepEqual(out.entries.map((e) => e.spent_on), ["2026-10-01", "2026-10-02", "2026-10-05"]);
 });
 
 // Bug: rows saved with a legacy 27th-26th cycle_start were missed by the calendar-month total.
-test("listSpend totals by spent_on calendar month, ignoring a stale stored cycle_start", async () => {
-  const { restore: restoreEnv } = googleHome();
-  const head = ["id", "owner", "card", "spent_on", "merchant", "amount", "cycle_start", "cycle_end", "source_ref", "voided_at"];
+test("listSpend totals by spent_on calendar month, ignoring a stale stored cycle_start", async (t) => {
   const row = (id: string, spent: string, start: string, end: string) => [id, "owner1", "card1", spent, "Shop", "10.00", start, end, "", ""];
-  const tabs: Record<string, string[][]> = {
+  fakeSheetTabs(t, {
     Transactions: [
-      head,
+      TRANSACTIONS_HEAD,
       row("1", "2026-11-03", "2026-11-01", "2026-11-30"),
       row("2", "2026-11-05", "2026-10-27", "2026-11-26"),
       row("3", "2026-10-31", "2026-10-27", "2026-11-26"),
     ],
     Rules: [["key", "value"], ["target", "500.00"]],
-  };
-  const stub = stubFetch((url) => {
-    const tab = decodeURIComponent(/values\/([^?]+)/.exec(url.href)![1]).replace(/'/g, "");
-    return { ok: true, status: 200, json: async () => ({ values: tabs[tab] }) } as Response;
   });
-  try {
-    const out = await listSpend({ owner: "owner1", card: "card1", cycleDate: "2026-11-08" });
-    assert.equal(out.total, "20.00");
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  const out = await listSpend({ owner: "owner1", card: "card1", cycleDate: "2026-11-08" });
+  assert.equal(out.total, "20.00");
 });
 
-test("spendDedupeKey treats merchant aliases as the same key; findNearDuplicateSpend flags same date and amount with similar merchant", () => {
+test("spendDedupeKey treats merchant aliases as the same key", () => {
   const a = spendDedupeKey({
     owner: "owner1",
     card: "card1",
@@ -110,6 +78,9 @@ test("spendDedupeKey treats merchant aliases as the same key; findNearDuplicateS
     amount: "12.50",
   });
   assert.equal(a, b);
+});
+
+test("findNearDuplicateSpend flags same date and amount with similar merchant", () => {
   const rows = [
     {
       id: "7",

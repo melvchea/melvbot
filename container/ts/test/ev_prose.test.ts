@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import test, { mock } from "node:test";
 
 import { parseEvAddDirective, parseEvShowDirective } from "../src/sheet/ev_prose.js";
 import { dispatchProseIntercept } from "../src/telegram/prose_intercept.js";
 import { handleProseCallback } from "../src/telegram/prose_callback_handler.js";
+import { setMelvbotEnv } from "./helpers/env.js";
+import { tempDir } from "./helpers/temp.js";
 
 const NOW = new Date("2026-10-05T04:00:00Z");
 
@@ -67,19 +68,10 @@ test("ev add intercept writes via the CLI; a confirm offer writes only on Confir
   }
 });
 
-test("the profile vehicle name, typed in any case, reaches the ev show and add flows", () => {
-  const config = mkdtempSync(path.join(tmpdir(), "ev-profile-"));
+test("the profile vehicle name, typed in any case, reaches the ev show and add flows", (t) => {
+  const config = tempDir("ev-profile-");
   writeFileSync(path.join(config, "profile.toml"), 'vehicle = "Volt"\n');
-  const previous = process.env.MELVBOT_CONFIG_DIR;
-  process.env.MELVBOT_CONFIG_DIR = config;
-  try {
-    assert.equal(parseEvShowDirective("show VOLT charges"), true);
-    assert.equal(parseEvAddDirective("log volt charge today 23523km 64.84kWh", NOW)?.energyKwh, "64.84");
-  } finally {
-    if (previous === undefined) {
-      delete process.env.MELVBOT_CONFIG_DIR;
-    } else {
-      process.env.MELVBOT_CONFIG_DIR = previous;
-    }
-  }
+  t.after(setMelvbotEnv({ MELVBOT_CONFIG_DIR: config }));
+  assert.equal(parseEvShowDirective("show VOLT charges"), true);
+  assert.equal(parseEvAddDirective("log volt charge today 23523km 64.84kWh", NOW)?.energyKwh, "64.84");
 });

@@ -38,7 +38,7 @@ function fakeClaudeTurn(script: {
 
 const TOML: AssistantToml = { model: "fake-model", reasoning: "off", idleResetHours: 6 };
 
-test("runTurn persists an audit-only user and assistant record for the chat; cron turns (chatKey: null) never persist anything", async () => {
+test("runTurn persists an audit-only user and assistant record for the chat", async () => {
   await withTempDb("assistant-turn-", async (dbPath) => {
     const { run } = fakeClaudeTurn({ text: "fresh reply" });
     await runTurn(
@@ -50,25 +50,26 @@ test("runTurn persists an audit-only user and assistant record for the chat; cro
     assert.equal(rows[0].role, "user");
     assert.equal(rows[1].role, "assistant");
   });
-  {
-    await withTempDb("assistant-turn-", async (dbPath) => {
-      const { run } = fakeClaudeTurn({ text: "ok" });
-      await runTurn(
-        { chatKey: null, prompt: "hi", signal: new AbortController().signal, source: "cron" },
-        { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
-      );
-      const db = new DatabaseSync(dbPath);
-      try {
-        const tables = ["messages", "claude_sessions"].map((name) => (db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get() as { n: number }).n);
-        assert.deepEqual(tables, [0, 0]);
-      } finally {
-        db.close();
-      }
-    });
-  }
 });
 
-test("an empty Claude reply (only stripped <thinking>) sends the fallback notice and logs status empty; runTurn rethrows and logs an error status when the Claude turn throws", async () => {
+test("cron turns (chatKey: null) never persist anything", async () => {
+  await withTempDb("assistant-turn-", async (dbPath) => {
+    const { run } = fakeClaudeTurn({ text: "ok" });
+    await runTurn(
+      { chatKey: null, prompt: "hi", signal: new AbortController().signal, source: "cron" },
+      { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
+    );
+    const db = new DatabaseSync(dbPath);
+    try {
+      const tables = ["messages", "claude_sessions"].map((name) => (db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get() as { n: number }).n);
+      assert.deepEqual(tables, [0, 0]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+test("an empty Claude reply (only stripped <thinking>) sends the fallback notice and logs status empty", async () => {
   await withTempDb("assistant-turn-", async (dbPath) => {
     const { run } = fakeClaudeTurn({ text: "" });
     const streamed: string[] = [];
@@ -81,28 +82,29 @@ test("an empty Claude reply (only stripped <thinking>) sends the fallback notice
     assert.deepEqual(streamed, [result.text]);
     assert.equal(recentTurns(5, dbPath)[0]?.status, "empty");
   });
-  {
-    await withTempDb("assistant-turn-", async (dbPath) => {
-      const { run } = fakeClaudeTurn({ throws: new Error("claude agent run failed") });
-      const logs: string[] = [];
-      const prevLog = console.log;
-      console.log = (line: string) => logs.push(line);
-      try {
-        await assert.rejects(
-          () =>
-            runTurn(
-              { chatKey: "chat-5", prompt: "hi", signal: new AbortController().signal, source: "telegram" },
-              { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
-            ),
-          /claude agent run failed/,
-        );
-      } finally {
-        console.log = prevLog;
-      }
-      const parsed = JSON.parse(logs[0].slice("assistant_turn ".length)) as Record<string, unknown>;
-      assert.equal(parsed.status, "error");
-    });
-  }
+});
+
+test("runTurn rethrows and logs an error status when the Claude turn throws", async () => {
+  await withTempDb("assistant-turn-", async (dbPath) => {
+    const { run } = fakeClaudeTurn({ throws: new Error("claude agent run failed") });
+    const logs: string[] = [];
+    const prevLog = console.log;
+    console.log = (line: string) => logs.push(line);
+    try {
+      await assert.rejects(
+        () =>
+          runTurn(
+            { chatKey: "chat-5", prompt: "hi", signal: new AbortController().signal, source: "telegram" },
+            { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
+          ),
+        /claude agent run failed/,
+      );
+    } finally {
+      console.log = prevLog;
+    }
+    const parsed = JSON.parse(logs[0].slice("assistant_turn ".length)) as Record<string, unknown>;
+    assert.equal(parsed.status, "error");
+  });
 });
 
 test("a chat whose last Claude turn read more than the token limit starts a fresh session", async () => {

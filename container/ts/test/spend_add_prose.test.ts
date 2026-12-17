@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import { parseSpendOps } from "../src/sheet/spend_prose.js";
 import { dispatchProseIntercept } from "../src/telegram/prose_intercept.js";
@@ -88,7 +88,7 @@ test("spend ops: delete by merchant and amount and '. '-joined ops are intercept
   assert.equal(parseSpendOps("remove $5 from my wishlist", NOW), null);
 });
 
-test("spend ops: date-first multi-item, bare line with remembered card, amend and delete rows, combined message", async () => {
+test("spend ops: date-first multi-item lines parse; questions and prose are left to Claude", () => {
   const ops = parseSpendOps("add 4 Oct Shopee $32.19 Vending $2 Vending $2", NOW);
   assert.deepEqual(ops?.[0].kind === "add" && ops[0].entries.map((e) => `${e.spentOn} ${e.merchant} ${e.amount}`), ["2026-10-04 Shopee 32.19", "2026-10-04 Vending 2", "2026-10-04 Vending 2"]);
   const update = parseSpendOps("update alice cardone spend today Vending $2 Vending2 $2.50 Vending3 $2", NOW);
@@ -97,8 +97,13 @@ test("spend ops: date-first multi-item, bare line with remembered card, amend an
   assert.equal(parseSpendOps("Where is the nearest MRT", NOW), null);
   assert.equal(parseSpendOps("I paid $5 for lunch", NOW), null);
   assert.equal(parseSpendOps("amend the doc to be shorter", NOW), null);
+});
 
+/** Deps that record writes against two logged CardOne rows; the clock is fixed so "4 Oct" always means 2026. */
+function spendChat(t: TestContext, chatId: number) {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const sent: Sent[] = [];
+  const edits: string[] = [];
   const written: string[][] = [];
   const rows = [
     { id: "12", merchant: "KFC $11.55 and Shopee", amount: "17.28", spent_on: "2026-10-05", voided_at: null },
@@ -113,34 +118,47 @@ test("spend ops: date-first multi-item, bare line with remembered card, amend an
     totals: async () => "",
     rows: async () => rows as never,
   };
-  const chat = { message_id: 1, chat: { id: 77 }, from: { id: 7 } };
-  // No remembered card yet: ask.
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "Vending $2 4 Oct", { spendAdd });
-  assert.equal(sent[0].text, "Name CardTwo or CardOne.");
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "add CardOne Grab $5", { spendAdd });
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "Vending $2 4 Oct", { spendAdd });
-  assert.deepEqual(written[1], ["sheet", "spend", "add", "--owner", "owner1", "--card", "card1", "2026-10-04", "Vending", "2"]);
+  const chat = { message_id: 1, chat: { id: chatId }, from: { id: 7 } };
+  const say = (text: string) => dispatchProseIntercept(mockApi({ sent }) as never, chat as never, text, { spendAdd });
+  const tapYes = async (message: Sent) => {
+    const data = message.extra?.reply_markup?.inline_keyboard[0].find((b) => b.callback_data.endsWith(":yes"))?.callback_data as string;
+    await handleProseCallback(mockApi({ edits }) as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: chatId }, message_id: 9 } } as never, { spendAdd });
+  };
+  return { sent, edits, written, say, tapYes };
+}
 
-  // Combined: amend (confirm keyboard) then add, in order, card shared from the first part.
-  sent.length = 0;
-  written.length = 0;
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "for CardOne, amend KFC $11.55 and Shopee to be Shopee  add KFC $11.55 on 5 Oct", { spendAdd });
+test("a bare spend line asks for the card until one was named in the chat", async (t) => {
+  const { sent, written, say } = spendChat(t, 77);
+  await say("Vending $2 4 Oct");
+  assert.equal(sent[0].text, "Name CardTwo or CardOne.");
+  await say("add CardOne Grab $5");
+  await say("Vending $2 4 Oct");
+  assert.deepEqual(written[1], ["sheet", "spend", "add", "--owner", "owner1", "--card", "card1", "2026-10-04", "Vending", "2"]);
+});
+
+test("amend then add in one message share the card; the rename writes only after Confirm", async (t) => {
+  const { sent, edits, written, say, tapYes } = spendChat(t, 78);
+  await say("for CardOne, amend KFC $11.55 and Shopee to be Shopee  add KFC $11.55 on 5 Oct");
   assert.match(sent[0].text, /^Rename 1 row\(s\) in Alice CardOne to "Shopee"\?/);
   assert.match(sent[1].text, /^Logged KFC \$11.55 → Alice CardOne \(5 Oct\)/);
   assert.equal(written.length, 1);
-  const data = sent[0].extra?.reply_markup?.inline_keyboard[0].find((b) => b.callback_data.endsWith(":yes"))?.callback_data as string;
-  const edits: string[] = [];
-  await handleProseCallback(mockApi({ edits }) as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: 77 }, message_id: 9 } } as never, { spendAdd });
+  await tapYes(sent[0]);
   assert.deepEqual(written[1], ["sheet", "spend", "add", "--owner", "owner1", "--card", "card1", "--void", "12", "2026-10-05", "Shopee", "17.28"]);
   assert.equal(edits[0], "Renamed 1 row(s).");
+});
 
-  // Delete after confirm; no match is reported without Claude.
-  sent.length = 0;
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "delete 'KFC $11.55 and Shopee' line item from CardOne spend", { spendAdd });
+test("delete by name voids the row only after Confirm", async (t) => {
+  const { sent, written, say, tapYes } = spendChat(t, 79);
+  await say("delete 'KFC $11.55 and Shopee' line item from CardOne spend");
   assert.match(sent[0].text, /^Delete 1 row\(s\) from Alice CardOne\?/);
-  const del = sent[0].extra?.reply_markup?.inline_keyboard[0].find((b) => b.callback_data.endsWith(":yes"))?.callback_data as string;
-  await handleProseCallback(mockApi({ edits }) as never, { id: "2", data: del, from: { id: 7 }, message: { chat: { id: 77 }, message_id: 9 } } as never, { spendAdd });
-  assert.deepEqual(written.at(-1), ["sheet", "spend", "void", "12"]);
-  await dispatchProseIntercept(mockApi({ sent }) as never, chat as never, "delete 'Nope' line item from CardOne spend", { spendAdd });
-  assert.equal(sent[1].text, "No matching row in Alice CardOne.");
+  assert.equal(written.length, 0);
+  await tapYes(sent[0]);
+  assert.deepEqual(written, [["sheet", "spend", "void", "12"]]);
+});
+
+test("delete with no matching row says so without calling Claude", async (t) => {
+  const { sent, written, say } = spendChat(t, 80);
+  await say("delete 'Nope' line item from CardOne spend");
+  assert.equal(sent[0].text, "No matching row in Alice CardOne.");
+  assert.equal(written.length, 0);
 });

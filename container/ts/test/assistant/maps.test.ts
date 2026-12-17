@@ -2,16 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { MAPS_ENV_KEY, mapsRoute, mapsSearch } from "../../src/assistant/providers/maps.js";
+import { setMelvbotEnv } from "../helpers/env.js";
+import { withFetch } from "../helpers/fetch.js";
 
 async function withReply(body: string, run: () => Promise<void>): Promise<void> {
-  const realFetch = globalThis.fetch;
-  process.env[MAPS_ENV_KEY] = "k";
-  globalThis.fetch = (async () => new Response(body)) as typeof fetch;
+  const restore = setMelvbotEnv({ [MAPS_ENV_KEY]: "k" });
   try {
-    await run();
+    await withFetch(() => new Response(body), run);
   } finally {
-    globalThis.fetch = realFetch;
-    delete process.env[MAPS_ENV_KEY];
+    restore();
   }
 }
 

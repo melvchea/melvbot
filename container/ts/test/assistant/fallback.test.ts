@@ -32,7 +32,7 @@ function stored(seq: number, role: "user" | "assistant", text: string): StoredMe
   };
 }
 
-test("runFallbackTurn tries the next provider when the first fails and strips think blocks; runFallbackTurn throws when every provider fails or has no key", async () => {
+test("runFallbackTurn tries the next provider when the first fails and strips think blocks", async () => {
   const stub = stubFetch((url) => {
     if (url.href.includes("groq")) {
       return new Response("nope", { status: 500 });
@@ -56,19 +56,20 @@ test("runFallbackTurn tries the next provider when the first fails and strips th
   } finally {
     stub.restore();
   }
-  {
-    await assert.rejects(
-      () =>
-        runFallbackTurn({
-          systemPrompt: "sys",
-          history: [],
-          prompt: "hi",
-          signal: new AbortController().signal,
-          providers: [{ name: "groq", url: "https://x", model: "m", key: () => "" }],
-        }),
-      /fallback failed: groq key missing/,
-    );
-  }
+});
+
+test("runFallbackTurn throws when every provider fails or has no key", async () => {
+  await assert.rejects(
+    () =>
+      runFallbackTurn({
+        systemPrompt: "sys",
+        history: [],
+        prompt: "hi",
+        signal: new AbortController().signal,
+        providers: [{ name: "groq", url: "https://x", model: "m", key: () => "" }],
+      }),
+    /fallback failed: groq key missing/,
+  );
 });
 
 test("a chat turn degrades to the fallback with a notice when Claude is unavailable", async () => {

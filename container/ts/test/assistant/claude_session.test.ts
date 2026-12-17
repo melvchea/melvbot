@@ -128,7 +128,7 @@ test("consecutive turns in a chat reuse one live query and stream growing round 
   });
 });
 
-test("a changed system prompt respawns the live query with resume; a dead live process falls back to a fresh query with resume", async () => {
+test("a changed system prompt respawns the live query with resume", async () => {
   await withEnv(async (dbPath) => {
     const calls = installFake();
     await runClaudeTurn(base(dbPath));
@@ -137,17 +137,18 @@ test("a changed system prompt respawns the live query with resume; a dead live p
     assert.equal(calls[0].closed, true);
     assert.equal(calls[1].options.resume, SESSION);
   });
-  {
-    await withEnv(async (dbPath) => {
-      const calls = installFake({ dieAfterFirst: true });
-      await runClaudeTurn(base(dbPath));
-      const second = await runClaudeTurn(base(dbPath, { prompt: "again" }));
-      assert.equal(calls.length, 2);
-      assert.equal(calls[0].closed, true);
-      assert.equal(calls[1].options.resume, SESSION);
-      assert.equal(second.text, "hello 2.1");
-    });
-  }
+});
+
+test("a dead live process falls back to a fresh query with resume", async () => {
+  await withEnv(async (dbPath) => {
+    const calls = installFake({ dieAfterFirst: true });
+    await runClaudeTurn(base(dbPath));
+    const second = await runClaudeTurn(base(dbPath, { prompt: "again" }));
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].closed, true);
+    assert.equal(calls[1].options.resume, SESSION);
+    assert.equal(second.text, "hello 2.1");
+  });
 });
 
 test("aborting a live turn interrupts it and keeps the process for the next turn", async () => {

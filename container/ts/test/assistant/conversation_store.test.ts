@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
@@ -18,25 +18,31 @@ import {
   saveEpisode,
 } from "../../src/assistant/conversation_store.js";
 
-// Bug: ddeploy rolled back because doctor got "database is locked" while the fresh daemon was writing.
-test("opening the conversation DB waits out a short write lock held by another process", async () => {
-  const dbPath = tempDbPath();
-  latestEpisode("chat", dbPath); // creates the schema
+/** Another process that holds the DB's write lock for 400 ms; resolves once it has the lock. */
+async function holdWriteLock(dbPath: string, mode: "EXCLUSIVE" | "IMMEDIATE"): Promise<ChildProcess> {
   const holder = spawn(
     process.execPath,
     [
       "-e",
       `const { DatabaseSync } = require("node:sqlite");
        const db = new DatabaseSync(process.argv[1]);
-       db.exec("BEGIN EXCLUSIVE");
+       db.exec("BEGIN ${mode}");
        console.log("locked");
        setTimeout(() => { db.exec("COMMIT"); }, 400);`,
       dbPath,
     ],
     { stdio: ["ignore", "pipe", "inherit"] },
   );
+  await new Promise<void>((resolve) => holder.stdout.once("data", () => resolve()));
+  return holder;
+}
+
+// Bug: ddeploy rolled back because doctor got "database is locked" while the fresh daemon was writing.
+test("opening the conversation DB waits out a short write lock held by another process", async () => {
+  const dbPath = tempDbPath();
+  latestEpisode("chat", dbPath); // creates the schema
+  const holder = await holdWriteLock(dbPath, "EXCLUSIVE");
   try {
-    await new Promise<void>((resolve) => holder.stdout.once("data", () => resolve()));
     assert.doesNotThrow(() => latestEpisode("chat", dbPath));
   } finally {
     holder.kill();
@@ -49,21 +55,8 @@ test("refreshNoteFts waits for another process holding the write lock instead of
   const dbPath = tempDbPath();
   latestEpisode("chat", dbPath);
   refreshNoteFts([], dbPath); // creates note_fts
-  const holder = spawn(
-    process.execPath,
-    [
-      "-e",
-      `const { DatabaseSync } = require("node:sqlite");
-       const db = new DatabaseSync(process.argv[1]);
-       db.exec("BEGIN IMMEDIATE");
-       console.log("locked");
-       setTimeout(() => { db.exec("COMMIT"); }, 400);`,
-      dbPath,
-    ],
-    { stdio: ["ignore", "pipe", "inherit"] },
-  );
+  const holder = await holdWriteLock(dbPath, "IMMEDIATE");
   try {
-    await new Promise<void>((resolve) => holder.stdout.once("data", () => resolve()));
     refreshNoteFts([{ slug: "a", title: "A", useWhen: "", tags: [], body: "body" }], dbPath);
     assert.deepEqual(ftsNotes(["a"], dbPath).map((note) => note.body), ["body"]);
   } finally {
@@ -71,7 +64,7 @@ test("refreshNoteFts waits for another process holding the write lock instead of
   }
 });
 
-test("saveEpisode keeps the newest 20 episodes per chat and omits untrusted web blocks; formatEpisode replaces untrusted blocks", () => {
+test("saveEpisode keeps the newest 20 episodes per chat and omits untrusted web blocks", () => {
   const dbPath = tempDbPath();
   const messages = [
     {
@@ -92,14 +85,15 @@ test("saveEpisode keeps the newest 20 episodes per chat and omits untrusted web 
   const episode = latestEpisode("chat", dbPath);
   assert.match(episode?.body ?? "", /\[web results omitted\]/);
   assert.doesNotMatch(episode?.body ?? "", /secret page/);
-  {
-    const out = formatEpisode([
-      storedMessage(1, "user", "search it"),
-      storedMessage(2, "assistant", 'before <untrusted source="x">secret page text</untrusted> after'),
-    ]);
-    assert.equal(out, "user: search it\nassistant: before [web results omitted] after");
-    assert.ok(!out.includes("secret page text"));
-  }
+});
+
+test("formatEpisode replaces untrusted blocks", () => {
+  const out = formatEpisode([
+    storedMessage(1, "user", "search it"),
+    storedMessage(2, "assistant", 'before <untrusted source="x">secret page text</untrusted> after'),
+  ]);
+  assert.equal(out, "user: search it\nassistant: before [web results omitted] after");
+  assert.ok(!out.includes("secret page text"));
 });
 
 function storedMessage(seq: number, role: "user" | "assistant", text: string): StoredMessage {

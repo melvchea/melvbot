@@ -11,6 +11,7 @@ import { formatWeatherMessage, renderWeatherBullet, renderWindClause, shouldSend
 import { matchWeather } from "../src/telegram/prose_intercept.js";
 import { setPlaceFromReply } from "../src/telegram/weather.js";
 import { isWeatherMessage, readSharedLocation, writeSharedLocation } from "../src/telegram/weather_message.js";
+import { setMelvbotEnv } from "./helpers/env.js";
 import { tempDir } from "./helpers/temp.js";
 
 test("morning update deletes every message of the prior run and records the new ones", async () => {
@@ -87,12 +88,7 @@ test("typed weather asks are intercepted, other places are not", () => {
 });
 
 test("a replied place is saved and its name survives a nameless pin", async (t) => {
-  const before = process.env.MELVBOT_CONFIG_DIR;
-  process.env.MELVBOT_CONFIG_DIR = tempDir("place-");
-  t.after(() => {
-    if (before === undefined) delete process.env.MELVBOT_CONFIG_DIR;
-    else process.env.MELVBOT_CONFIG_DIR = before;
-  });
+  t.after(setMelvbotEnv({ MELVBOT_CONFIG_DIR: tempDir("place-") }));
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ results: [{ name: "Kyoto", latitude: 35.0212, longitude: 135.7556, population: 1_400_000 }] }),
   );
