@@ -18,7 +18,7 @@ docker exec melvbot melvbot doctor --probe  # one live Haiku call
 
 ## Tools
 
-The session's built-in toolset is empty (`tools: []`, `settingSources: []`, `permissionMode: "dontAsk"`). Only the in-process `melvbot` MCP server is allowed: `melvbot_cli`, `read_rule`, `web_search`, `web_search_read`, `web_fetch`, `offer_save` (`custom_tools.ts`). `web_search` takes `queries` (1-3, run in parallel, grouped per query) or `query`; `web_search_read` searches and reads the top 1-2 result pages in one call. Confirmation gating and the untrusted-content write guard run inside those tools.
+The session's built-in toolset is empty (`tools: []`, `settingSources: []`, `permissionMode: "dontAsk"`). Only the in-process `melvbot` MCP server is allowed: `melvbot_cli`, `read_rule`, `web_search`, `web_search_read`, `web_fetch`, `maps_search`, `maps_route`, `generate_video`, `offer_save` (`custom_tools.ts`). `web_search` takes `queries` (1-3, run in parallel, grouped per query) or `query`; `web_search_read` searches and reads the top 1-2 result pages in one call. Confirmation gating and the untrusted-content write guard run inside those tools.
 
 ## What keeps turns fast
 
@@ -38,7 +38,7 @@ Checked 2026-10-11 on `turn_log` (307 Claude turns since 2026-10-02); don't re-i
 
 ## Web tools
 
-`web_search` (Kagi; 8 results, each snippet capped at 250 chars at a word boundary; tracking params and fragments stripped from URLs and duplicate URLs dropped within and across a batched call's queries) is cached for 10 minutes by query, and `web_fetch` for 5 minutes by URL. Fetched pages are reduced to the main article as markdown (nav, footer and scripts dropped; external links kept up to 25) and capped at about 8k tokens (`web_fetch` `find` picks the matching sections of a longer page instead of its start). A search is prefetched before the agent only for open-web phrasings such as reviews, forums, `vs`, alternatives; it is skipped when the message is about your own notes, sheets or spend, because prefetched web text marks the turn untrusted and blocks its writes.
+`web_search` (Kagi; 8 results, each snippet capped at 250 chars at a word boundary; tracking params and fragments stripped from URLs and duplicate URLs dropped within and across a batched call's queries) is cached for 10 minutes by query, and `web_fetch` for 1 hour by URL. Fetched pages are reduced to the main article as markdown (nav, footer and scripts dropped; external links kept up to 25) and capped at about 8k tokens (`web_fetch` `find` picks the matching sections of a longer page instead of its start). A search is prefetched before the agent only for open-web phrasings such as reviews, forums, `vs`, alternatives; it is skipped when the message is about your own notes, sheets or spend, because prefetched web text marks the turn untrusted and blocks its writes.
 
 ## When Claude is unavailable
 

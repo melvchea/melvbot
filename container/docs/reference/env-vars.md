@@ -15,7 +15,6 @@ Set in `/etc/melvbot/melvbot.env` (root-only) and injected by Docker Compose.
 | `BRIGHTDATA_ZONE` | Bright Data Web Unlocker zone name sent with each `/request` call. |
 | `WEB_QUOTA_FIRECRAWL` | Firecrawl calls per month before it is skipped for the rest of the month (default `1500`, the Free plan's credits). Only successful scrape calls count; a 402 or 429 answer also skips it until month end. |
 | `WEB_QUOTA_BRIGHTDATA` | Bright Data calls per month before it is skipped (default `5000`). Only successful calls count. A 402 or 429 answer also skips it until month end. |
-
 | `GOOGLE_CLOUD_TTS_API_KEY` | Spoken replies. |
 | `FAMILY_CALENDAR_ID` | Family calendar (default: profile.toml `family_calendar_id`) merged into agenda and reminder listings. |
 | `MELVBOT_CONFIG_DIR` | Google/Microsoft OAuth files and state. |

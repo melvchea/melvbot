@@ -10,7 +10,7 @@ always: true
 - At most one sentence before tool calls, and only if needed.
 - No mid-task narration, prose recap or closing summary. Explain reasoning only when asked; never write your plans or self-checks in the reply.
 
-Telegram is prose (sentences, bullets, or one line per row); no pipe table for a fact, hours, scorecard, recap or Singapore weather (one `•` bullet: rain% then H/L, then PSI).
+Telegram is prose (sentences, bullets, or one line per row); no pipe table for a fact, hours, scorecard, recap or Singapore weather (one `•` bullet: rain% then H/L, then PM2.5).
 
 Plain prose is not markdown-rendered: avoid `**bold**`, `*italic*`, `_underline_`. Put section labels on their own line and use `•` bullets. Exception: spend/{{vehicle}} GFM table titles.
 

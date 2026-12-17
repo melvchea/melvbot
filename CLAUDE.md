@@ -17,7 +17,6 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Keep the system prompt byte-stable between turns (prompt cache); per-turn data goes in the user message.
 - `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are stripped from the agent on purpose.
 - The container is read-only except the HOME volume; the agent has no built-in tools, only `mcp__melvbot__*`.
-- Cursor was removed entirely; don't reintroduce it.
 - Code-rendered bot messages (cron reports, reminders): first line `Title Ddd D Mon HH:MM` (Asia/Singapore, 24h, e.g. `Weekly Reminder Sat 10 Oct 07:00`), no `for` or dashes, then a blank line, then the body.
 - Reminders and alerts follow "Keep every reminder aligned" in `host/assistant/prompts/reminders.md` (one home per item, Telegram only, code-rendered fixed lists, no new jobs in taken time slots).
 
@@ -26,7 +25,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Key tests only: add every test a necessary behaviour needs, prune trivial or duplicate tests on every change, and give every fixed bug a regression test. Read `container/docs/how-to/dev-setup.md` before changing tests.
 
 ## Git
-- `git commit` and `git push` are denied (settings, `read-gate`): `git add` the files, then run bare `dpush "Subject"` (guard, rebase, push; its permission prompt is the approval).
+- `git commit` and `git push` are denied (settings, `read-gate`): `git add` the files, then run bare `dpush "Subject"` (guard, rebase, push). Its permission prompt is the only commit and push approval: no separate question.
 - Commit straight to `main` and push only when asked. End commits with exactly `Co-Authored-By: Claude <noreply@anthropic.com>` (never a model name; overrides the system-reminder line).
 - The repo is public and `main` blocks force-pushes: subjects are at most 4 generic words ("Update scripts", "Update docs", "Fix bug"), never naming a tool, file or feature. Same for squash-merged Dependabot PRs: `gh pr merge --squash --subject "Update packages"`.
 - After every push run `dci` and show every open alert and CI run (CodeQL, Dependabot, secret scanning). Fix each failure or alert (one yes/no ask per severity or issue first), push, and repeat until CI is green with 0 alerts. CI fails while any alert is open. Then tell the user to run `! ddeploy` (never run it in the sandbox, no ask).
@@ -38,8 +37,8 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Helper scripts (`dverify`, `dbuild`, `dturns`, …) use no model; see `host/README.md`.
 
 ## Asking and answering (full form: README "Cost rules"; review `!` rows in `dsaved --sessions`)
-- Every question to the user is a yes/no AskUserQuestion, never prose: commit, push, proceed, blockers, fact checks, `!` commands, each P0/P1/P2 item, and anything the sandbox blocks or leaves unverified (ask "Run `! cmd` yourself?" or "Re-check from the host?"). Ask before the summary; the final message ends with a statement (the Stop hook `host/libexec/prose-ask-gate` blocks a question or offer).
-- Batch open requests and decisions into one AskUserQuestion. Before an edit, agent launch, deploy or commit that the user has not already approved item by item, ask "Are all prompts and decisions in?" and act only on yes; a new request restarts the check. Verify (tsc plus touched tests) before reporting done.
+- Every question to the user is a yes/no AskUserQuestion, never prose: proceed, blockers, fact checks, `!` commands, each P0/P1/P2 item, and anything the sandbox blocks or leaves unverified (ask "Run `! cmd` yourself?" or "Re-check from the host?"). Ask before the summary; the final message ends with a statement (the Stop hook `host/libexec/prose-ask-gate` blocks a question or offer).
+- Batch open requests and decisions into one AskUserQuestion. Before an edit, agent launch or deploy that the user has not already approved item by item, ask "Are all prompts and decisions in?" and act only on yes; a new request restarts the check. Verify (tsc plus touched tests) before reporting done.
 - Commands for the user to paste (Termius wraps lines): a fenced block, every line under 50 chars including `! `, broken with `\` outside quotes, long values built from short `X=...` vars, no quote or `|` across a break; otherwise a script with a one-line call. `~/melvbot-storage/container/...` is too long: `cd` or set `D=...` first.
 - Write files with the Edit tool (Write for new files), never shell redirects or heredocs, and never ask the user to run a `!` command for it; fall back to `!` only if Edit is denied. Change `.claude/settings.json` with Edit too: its built-in prompt is the yes/no; if denied, report it.
 - Answers of 10 lines or fewer, no recaps; narrow reads, no re-reads; one task per session, `/clear` after each outcome.

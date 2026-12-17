@@ -11,7 +11,7 @@ export const COMMAND_TABLE: readonly { name: string; alias: string; help: string
 /** Instant (no-model) phrases, shown by `,help`. Whole-message matches only. */
 export const INSTANT_PHRASES: readonly string[] = [
   "weather / calendar (tomorrow) / tasks / reminders",
-  "make an image|video of ... / ocr this",
+  "make a video of ... / ocr this",
   "list notes / list sheets / link to <note>",
   "rename note <x> to <y> / delete note <x> / combine <a> and <b> into <c>",
   "show spend / show ev / store <card> <merchant> $amt / undo (last note change)",

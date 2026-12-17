@@ -15,7 +15,7 @@ A comma command must start the first non-empty line.
 | `,status` / `,st` | Non-LLM status: version and uptime, doctor summary (no probes) with non-ok checks, kagi status, reminder ticker and alerts sent today, turns today by route |
 | `,help` / `,h` | Lists the comma commands and the main instant phrases (generated from `COMMAND_TABLE` in `telegram/commands.ts`) |
 
-An unknown comma word replies `Unknown command ,word`; the old `,usage`, `,imagegen`/`,ig` and `,doctor` were removed and now get the same reply. A bare `,` does nothing.
+An unknown comma word replies `not a command`; the old `,usage`, `,imagegen`/`,ig` and `,doctor` were removed and now get the same reply. A bare `,` is `,new`, and `, <prompt>` starts a fresh session with that prompt.
 
 ## Handled without Claude
 

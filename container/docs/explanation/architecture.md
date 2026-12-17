@@ -9,7 +9,7 @@ flowchart TB
     poller --> turn[turn.ts]
     turn --> recall[recall + system prompt cache]
     turn --> claude[claude_session.ts: Claude Agent SDK, Haiku 5.5]
-    claude --> tools["in-process MCP tools: melvbot_cli, read_rule, web_search, web_search_read, web_fetch, offer_save"]
+    claude --> tools["in-process MCP tools: melvbot_cli, read_rule, web_search, web_search_read, web_fetch, maps_search, maps_route, generate_video, offer_save"]
     turn -. "Claude unavailable" .-> fallback[fallback.ts: Groq, then MiniMax, read-only]
     tools --> google[Google Docs, Sheets, Calendar, Tasks]
     tools --> kagi[Kagi search, HTML results scraped in-process]
