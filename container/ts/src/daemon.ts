@@ -745,10 +745,10 @@ export async function handleIncoming(api: TelegramApi, msg: TelegramMessage): Pr
   if (msg.text && isWeatherMessage(msg.reply_to_message?.text ?? "")) {
     const set = await setPlaceFromReply(msg.text).catch((error) => {
       console.error("set weather place failed", error);
-      return false;
+      return null;
     });
     if (set) {
-      await api.sendMessage(msg.chat.id, await formatWeatherMessage({ cronLayout: true }));
+      await api.sendMessage(msg.chat.id, `${await formatWeatherMessage({ cronLayout: true })}\n\n${set}`);
       return;
     }
   }

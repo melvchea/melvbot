@@ -29,7 +29,7 @@ async function sendSheetRich(api: TelegramApi, chatId: number, body: string): Pr
   await deliverSegments(api, chatId, body, null);
 }
 
-export function matchWeather(line: string): "here" | "singapore" | { place: string } | null {
+export function matchWeather(line: string): "here" | "singapore" | { place: string; set?: true } | null {
   const text = line.toLowerCase().replace(/[\s?!.]+$/, "");
   if (text === "singapore weather") {
     return "singapore";
@@ -37,9 +37,12 @@ export function matchWeather(line: string): "here" | "singapore" | { place: stri
   if (/^(?:weather|afternoon weather|what(?:'|’)?s the weather)$/.test(text)) {
     return "here";
   }
-  // "weather in <place>" and "set weather <place>" save that place; unknown names fall through to Claude.
-  const place = /^(?:weather in|set weather(?: in| to)?) (\p{L}[\p{L} .'’-]{1,39})$/u.exec(text)?.[1];
-  return place && !place.startsWith("the ") && place.split(/\s+/).length <= 4 ? { place } : null;
+  // "weather in <place>" and "set weather <place>" save that place. An unknown "weather in" name falls through to Claude.
+  const [, verb, place] = /^(weather in|set weather(?: in| to)?) (\p{L}[\p{L} .'’-]{1,39})$/u.exec(text) ?? [];
+  if (!place || place.startsWith("the ") || place.split(/\s+/).length > 4) {
+    return null;
+  }
+  return verb === "weather in" ? { place } : { place, set: true };
 }
 
 /** A bare yes/ok/y/confirm (any case, trailing punctuation): answers a pending confirmation without a Claude call. */
@@ -162,11 +165,20 @@ const INTERCEPTS: Intercept[] = [
   }),
   entry("weather", "line", matchWeather, async ({ api, chatId, state }, ask) => {
     state.name = "weather";
-    if (typeof ask === "object" && !(await withTimeout(setPlaceByName(ask.place), EXTERNAL_MS, "weather"))) {
-      return false;
+    let setTo: string | null = null;
+    if (typeof ask === "object") {
+      setTo = await withTimeout(setPlaceByName(ask.place), EXTERNAL_MS, "weather");
+      if (!setTo) {
+        if (!ask.set) {
+          return false;
+        }
+        await api.sendMessage(chatId, `Place not found: ${ask.place}. Check the spelling and spacing, or share a location pin.`);
+        return true;
+      }
     }
     const options = ask === "singapore" ? { location: null } : {};
-    await api.sendMessage(chatId, await withTimeout(formatWeatherMessage({ ...options, cronLayout: true }), EXTERNAL_MS, "weather"));
+    const report = await withTimeout(formatWeatherMessage({ ...options, cronLayout: true }), EXTERNAL_MS, "weather");
+    await api.sendMessage(chatId, setTo ? `${report}\n\n${setTo}` : report);
     return true;
   }),
   // Multi-line batches need the whole text, so this runs on `text` (after the single-line intercepts).

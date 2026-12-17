@@ -8,10 +8,11 @@ import {
 } from "../src/telegram/weather_message.js";
 
 import { formatWeatherMessage, renderWeatherBullet, renderWindClause, shouldSendWeather } from "../src/telegram/weather.js";
-import { matchWeather } from "../src/telegram/prose_intercept.js";
+import { dispatchProseIntercept, matchWeather } from "../src/telegram/prose_intercept.js";
 import { setPlaceFromReply } from "../src/telegram/weather.js";
 import { isWeatherMessage, readSharedLocation, writeSharedLocation } from "../src/telegram/weather_message.js";
 import { setMelvbotEnv } from "./helpers/env.js";
+import { mockApi, type Sent } from "./helpers/telegram_api.js";
 import { tempDir } from "./helpers/temp.js";
 
 test("morning update deletes every message of the prior run and records the new ones", async () => {
@@ -82,19 +83,29 @@ test("typed weather asks are intercepted, other places are not", () => {
   assert.equal(matchWeather("What's the weather?"), "here");
   assert.equal(matchWeather("singapore weather"), "singapore");
   assert.deepEqual(matchWeather("weather in Tokyo"), { place: "tokyo" });
-  assert.deepEqual(matchWeather("set weather fukui"), { place: "fukui" });
-  assert.deepEqual(matchWeather("Set weather to Fukui"), { place: "fukui" });
+  assert.deepEqual(matchWeather("set weather fukui"), { place: "fukui", set: true });
+  assert.deepEqual(matchWeather("Set weather to Fukui"), { place: "fukui", set: true });
   assert.equal(matchWeather("weather in the afternoon"), null);
+});
+
+test("set weather with an unknown name is answered in code; weather in still reaches Claude", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const sent: Sent[] = [];
+  const api = mockApi({ sent });
+  const msg = { message_id: 1, chat: { id: 44 }, from: { id: 7 } };
+  assert.equal(await dispatchProseIntercept(api as never, msg as never, "set weather shigakogen", {}), true);
+  assert.match(sent[0].text, /^Place not found: shigakogen\./);
+  assert.equal(await dispatchProseIntercept(api as never, msg as never, "weather in shigakogen", {}), false);
 });
 
 test("a replied place is saved and its name survives a nameless pin", async (t) => {
   t.after(setMelvbotEnv({ MELVBOT_CONFIG_DIR: tempDir("place-") }));
   t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ results: [{ name: "Kyoto", latitude: 35.0212, longitude: 135.7556, population: 1_400_000 }] }),
+    Response.json({ results: [{ name: "Kyoto", latitude: 35.0212, longitude: 135.7556, population: 1_400_000, country: "Japan" }] }),
   );
-  assert.equal(await setPlaceFromReply("thanks"), false);
-  assert.equal(await setPlaceFromReply("Kyot"), false);
-  assert.equal(await setPlaceFromReply("kyoto"), true);
+  assert.equal(await setPlaceFromReply("thanks"), null);
+  assert.equal(await setPlaceFromReply("Kyot"), null);
+  assert.equal(await setPlaceFromReply("kyoto"), "Set to Kyoto, Japan");
   writeSharedLocation({ latitude: 35.0212, longitude: 135.7556 });
   assert.deepEqual(readSharedLocation(), { latitude: 35.02, longitude: 135.76, name: "Kyoto" });
   assert.equal(isWeatherMessage("Kyoto Weather Thu 10 Dec 08:00"), true);

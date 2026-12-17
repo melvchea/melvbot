@@ -624,28 +624,31 @@ type LocalForecast = {
   hourly: HourlyOutlook;
 };
 
-type Place = { name: string; latitude: number; longitude: number; population?: number };
+type Place = { name: string; latitude: number; longitude: number; population?: number; admin1?: string; country?: string };
 
-/** Saves a typed place as the weather location; false when it is not a known place. `strict` is for bare replies. */
-export async function setPlaceByName(query: string, strict = false): Promise<boolean> {
+/**
+ * Saves a typed place as the weather location and returns a "Set to …" line naming the match, so a wrong
+ * one is visible; null when it is not a known place. `strict` is for bare replies.
+ */
+export async function setPlaceByName(query: string, strict = false): Promise<string | null> {
   const found = await fetchJsonUrl<{ results?: Place[] }>(
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en`,
   );
   const place = found.results?.[0];
   if (!place || (strict && (place.name.toLowerCase() !== query.toLowerCase() || (place.population ?? 0) < 1000))) {
-    return false;
+    return null;
   }
   writeSharedLocation(place);
-  return true;
+  return `Set to ${[place.name, place.admin1, place.country].filter(Boolean).join(", ")}`;
 }
 
 const SMALL_TALK = /^(?:thanks|thank you|thx|ok|okay|yes|no|nice|good|great|cool|wow|why|hot|cold|rain)$/i;
 
 /** A reply to a weather message that is just a place name sets the location. */
-export async function setPlaceFromReply(text: string): Promise<boolean> {
+export async function setPlaceFromReply(text: string): Promise<string | null> {
   const query = text.trim();
   if (!/^\p{L}[\p{L} .'’-]{1,39}$/u.test(query) || query.split(/\s+/).length > 4 || SMALL_TALK.test(query)) {
-    return false;
+    return null;
   }
   return setPlaceByName(query, true);
 }
