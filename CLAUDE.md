@@ -9,7 +9,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Runtime rule files: `host/assistant/prompts/`; host helpers and hooks: `host/README.md`.
 
 ## Commands
-- Verify each change in `container/ts`: `npx tsc --noEmit` plus the touched tests (GitHub CI runs the full suite). Build: `docker compose build`.
+- Verify each change in `container/ts`: `npm run typecheck` (src and tests) plus the touched tests (GitHub CI runs the full suite). Build: `docker compose build`.
 - Deploy: `ddeploy` (`--dry-run`, extra services as args). Read-only SQLite: `ddb` (`turn_log` is in `conversation`, date column `created_at`).
 
 ## Gotchas

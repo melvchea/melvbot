@@ -63,7 +63,7 @@ test("selectDueAlerts: fires once due, dedupes, honours the 6h catch-up window a
   assert.deepEqual(selectDueAlerts([ev({ melvbot: "event" })], at("2026-10-02T16:01:00+08:00"), boot, none), []);
 });
 
-function fakeDeps(over: Partial<TickerDeps> & { now: Date }): { deps: TickerDeps; sent: { text: string; extra?: Record<string, unknown> }[] } {
+function fakeDeps(over: Partial<Omit<TickerDeps, "now">> & { now: Date }): { deps: TickerDeps; sent: { text: string; extra?: Record<string, unknown> }[] } {
   const sent: { text: string; extra?: Record<string, unknown> }[] = [];
   const deps: TickerDeps = {
     api: { sendMessage: async (_c: number, text: string, extra?: Record<string, unknown>) => void sent.push({ text, extra }) },

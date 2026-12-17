@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify the current change in one call: typecheck, then only the tests touched by the git diff (incl. untracked files).
 #   dverify           one line on pass; first failure output on fail
-#   dverify --check   typecheck only (tsc --noEmit): "tsc: clean" or the first 40 error lines
+#   dverify --check   typecheck only (src and tests): "tsc: clean" or the first 40 error lines
 #   dverify --all     typecheck, then the full test suite; counts on pass, last 60 lines on fail
 case ${1:-} in
   -h|--help) echo 'usage: dverify [--check|--all]  (default: typecheck, then tests touched by the git diff; "dverify: ok" on pass; --check: typecheck only; --all: full suite; exit status of the failing step)'; exit 0 ;;
@@ -11,9 +11,9 @@ esac
 ts=$HOME/melvbot-storage/container/ts
 cd "$ts" || exit 1
 
-typecheck() { # plain tsc; on failure the first 40 lines of errors
+typecheck() { # src and tests; on failure the first 40 lines of errors
   local tsc_out rc
-  tsc_out=$(npx tsc -p tsconfig.json --noEmit 2>&1); rc=$?
+  tsc_out=$(npx tsc -p tsconfig.test.json 2>&1); rc=$?
   if (( rc == 0 )); then
     [[ -n $tsc_out ]] && echo "$tsc_out"
     echo "tsc: clean"

@@ -39,7 +39,7 @@ const fixtureLookup = (async (host: string) => {
     return [{ address: "93.184.215.14", family: 4 }];
   }
   throw new Error(`unmocked DNS lookup: ${host}`);
-}) as typeof lookup;
+}) as unknown as typeof lookup;
 setHostLookupForTests(fixtureLookup);
 
 // Bug: the host was checked once, then fetch() resolved it again, so DNS rebinding could reach a private IP.

@@ -43,8 +43,11 @@ jobs:
       - name: Verify registry signatures
         run: npm audit signatures
 
-      - name: Typecheck
+      - name: Build
         run: npm run build
+
+      - name: Typecheck (src and tests)
+        run: npm run typecheck
 
       - name: Lint
         run: npm run lint

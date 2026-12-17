@@ -27,7 +27,8 @@ test("fetchYahooQuotes wraps as untrusted, skips failed symbols, null when all f
       ? ({ ok: false, json: async () => ({}) } as Response)
       : ({ ok: true, json: async () => chartFixture([100, 101]) } as Response)) as typeof fetch;
   const got = await fetchYahooQuotes(["^GSPC", "^DJI"], ok);
-  assert.ok(got?.startsWith('<untrusted source="yahoo_finance">'));
+  assert.ok(got);
+  assert.ok(got.startsWith('<untrusted source="yahoo_finance">'));
   assert.match(got, /S&P 500/);
   assert.doesNotMatch(got, /Dow/);
   const bad = (async () => {

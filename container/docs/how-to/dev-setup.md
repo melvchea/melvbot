@@ -5,7 +5,7 @@ Product code is TypeScript in `container/ts`; host helpers under `scripts/` are 
 ```bash
 cd container/ts
 npm ci
-npx tsc -p tsconfig.json --noEmit
+npm run typecheck   # src and tests
 npm test
 ```
 
