@@ -1,6 +1,8 @@
 import { vehicleName } from "../profile.js";
 import type { TelegramApi, TelegramUpdate } from "./api.js";
 import {
+  buildSpendCardKeyboard,
+  PROSE_ANOTHER,
   PROSE_CONFIRM,
   parseProseCallback,
   storeEvAddOffer,
@@ -12,7 +14,9 @@ import {
 } from "./prose_callbacks.js";
 import { writeEvEntry, type EvAddDeps } from "./ev_add.js";
 import { runSpendEdit } from "./spend_edit.js";
-import { writeSpendEntries, type SpendAddDeps } from "./spend_add.js";
+import { spendLabel, writeSpendEntries, type SpendAddDeps } from "./spend_add.js";
+import { SPEND_CARDS } from "../sheet/spend_cycle.js";
+import { hasFourthCard, hasThirdCard } from "../sheet/toml.js";
 
 export async function handleProseCallback(
   api: TelegramApi,
@@ -39,6 +43,21 @@ export async function handleProseCallback(
     if (offer.senderId && update.from.id !== offer.senderId) {
       storeSpendAddOffer(offer, parsed.nonce);
       await api.answerCallback(update.id, "not your picker");
+      return true;
+    }
+    if (parsed.choice === PROSE_ANOTHER) {
+      // Re-stage the same lines once per other card in use; the tapped card logs them.
+      const cards = SPEND_CARDS.filter(
+        (card) =>
+          !(card.owner === offer.card.owner && card.card === offer.card.card) &&
+          (card.card !== "card3" || hasThirdCard()) &&
+          (card.card !== "card4" || hasFourthCard()),
+      );
+      const choices = cards.map((card) => ({ label: spendLabel(card), nonce: storeSpendAddOffer({ ...offer, card }) }));
+      if (messageId !== undefined) {
+        await api.editMessageText(chatId, messageId, "Log to which card?", { reply_markup: buildSpendCardKeyboard(choices) });
+      }
+      await api.answerCallback(update.id);
       return true;
     }
     let reply = "Cancelled.";

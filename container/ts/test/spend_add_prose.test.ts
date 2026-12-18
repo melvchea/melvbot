@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
 import { parseSpendOps } from "../src/sheet/spend_prose.js";
+import type { SpendCard } from "../src/sheet/spend_cycle.js";
+import { guessSpendCard, recordChange } from "../src/memory/change_log.js";
+import { tempDbPath } from "./helpers/temp.js";
 import { dispatchProseIntercept } from "../src/telegram/prose_intercept.js";
 import { handleProseCallback } from "../src/telegram/prose_callback_handler.js";
 import { mockApi } from "./helpers/telegram_api.js";
@@ -119,7 +122,7 @@ function spendChat(t: TestContext, chatId: number) {
     rows: async () => rows as never,
   };
   const chat = { message_id: 1, chat: { id: chatId }, from: { id: 7 } };
-  const say = (text: string) => dispatchProseIntercept(mockApi({ sent }) as never, chat as never, text, { spendAdd });
+  const say = (text: string, guess: SpendCard | null = null) => dispatchProseIntercept(mockApi({ sent }) as never, chat as never, text, { spendAdd, guessSpendCard: () => guess });
   const tapYes = async (message: Sent) => {
     const data = message.extra?.reply_markup?.inline_keyboard[0].find((b) => b.callback_data.endsWith(":yes"))?.callback_data as string;
     await handleProseCallback(mockApi({ edits }) as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: chatId }, message_id: 9 } } as never, { spendAdd });
@@ -134,6 +137,41 @@ test("a bare spend line asks for the card until one was named in the chat", asyn
   await say("add CardOne Grab $5");
   await say("Vending $2 4 Oct");
   assert.deepEqual(written[1], ["sheet", "spend", "add", "--owner", "owner1", "--card", "card1", "2026-10-04", "Vending", "2"]);
+});
+
+test("an unnamed card is guessed from spend history and writes only after Confirm", async (t) => {
+  const { sent, written, say, tapYes } = spendChat(t, 79);
+  await say("Vending $2 4 Oct", { owner: "owner1", card: "card1" });
+  assert.match(sent[0].text, /^Log to .*\?\n- .*Vending[\s\S]*picked from your spend history/);
+  assert.equal(written.length, 0);
+  await tapYes(sent[0]);
+  assert.deepEqual(written[0], ["sheet", "spend", "add", "--owner", "owner1", "--card", "card1", "2026-10-04", "Vending", "2"]);
+});
+
+test("guessSpendCard prefers the card a merchant was last logged on, else the last card used", () => {
+  const dbPath = tempDbPath();
+  assert.equal(guessSpendCard(["Hamasushi"], dbPath), null);
+  const add = (card: string, merchant: string) => recordChange({ action: "spend add", target: `owner1/${card}`, before: null, after: { owner: "owner1", card, merchant }, dbPath });
+  add("card4", "Hamasushi");
+  add("card1", "Grab");
+  assert.deepEqual(guessSpendCard(["hamasushi"], dbPath), { owner: "owner1", card: "card4" });
+  assert.deepEqual(guessSpendCard(["NewShop"], dbPath), { owner: "owner1", card: "card1" });
+});
+
+test("Another on a guessed card lists the other cards; tapping one logs there", async (t) => {
+  const { sent, written, say } = spendChat(t, 80);
+  await say("Vending $2 4 Oct", { owner: "owner1", card: "card1" });
+  const row = (sent[0].extra?.reply_markup?.inline_keyboard[0] ?? []) as { text?: string; callback_data: string }[];
+  assert.deepEqual(row.map((b) => b.text), ["Yes", "No", "Another"]);
+  let markup: { inline_keyboard: { text: string; callback_data: string }[][] } | undefined;
+  const api = { ...mockApi(), editMessageText: async (_c: number, _m: number, _t: string, extra?: { reply_markup?: typeof markup }) => ((markup = extra?.reply_markup), null) };
+  const tap = (data: string) => handleProseCallback(api as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: 80 }, message_id: 9 } } as never, { spendAdd: { preview: async () => ({ needsConfirm: false, summary: "" }), run: async (argv: string[]) => (written.push(argv), JSON.stringify({ inserted: true })), totals: async () => "" } });
+  await tap(row[2].callback_data);
+  const cardTwo = markup?.inline_keyboard.find((r) => r[0].text === "Bob CardTwo")?.[0].callback_data;
+  assert.ok(cardTwo, "CardTwo is offered");
+  assert.ok(!markup?.inline_keyboard.some((r) => r[0].text.endsWith("CardOne")), "the guessed card is not offered again");
+  await tap(cardTwo);
+  assert.deepEqual(written[0], ["sheet", "spend", "add", "--owner", "owner2", "--card", "card2", "2026-10-04", "Vending", "2"]);
 });
 
 test("amend then add in one message share the card; the rename writes only after Confirm", async (t) => {

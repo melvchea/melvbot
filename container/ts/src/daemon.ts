@@ -19,7 +19,7 @@ import { handleProseCallback } from "./telegram/prose_callback_handler.js";
 import { recordInterceptExchange } from "./telegram/intercept_context.js";
 import { confirmBody } from "./telegram/confirm_body.js";
 import { noteTypedShortcut, shortcutTip } from "./telegram/shortcut_tips.js";
-import { handleNoteDirective, bareWebPrompt, noteFooter, rememberQuestion, UNLOAD_NOTE_DATA, unloadNote } from "./telegram/note_session.js";
+import { handleNoteDirective, bareWebPrompt, NEW_NOTE_DATA, NEW_NOTE_HINT, noteFooter, OTHER_NOTE_PREFIX, otherNoteSlugs, otherNoteView, rememberQuestion, UNLOAD_NOTE_DATA, unloadNote } from "./telegram/note_session.js";
 import { captionImage, generateVideo, ocrImage, transcribeVoice, understandVideo } from "./media/services.js";
 import { synthesizeGoogleVoice } from "./media/tts_google.js";
 import { shouldSendVoice, synthesizeMinimaxVoice } from "./media/tts.js";
@@ -60,7 +60,7 @@ import { confirmFailureText, consumeConfirmation, latestPendingConfirmationCode,
 import { recordOfferDismissal, recordSave } from "./assistant/conversation_store.js";
 import { runWithSourceRef } from "./source_ref.js";
 import { hashOfferSavePayload, isSaveSection, melvbotCli, mergeSaveSection } from "./assistant/tools.js";
-import { invalidateNoteCachesForWrite } from "./assistant/system_prompt.js";
+import { invalidateNoteCachesForWrite, noteIndexForRecall } from "./assistant/system_prompt.js";
 import { validateProcedureNoteBody } from "./note/note_schema.js";
 import { addNote, getNote } from "./note/notes.js";
 import {
@@ -429,8 +429,9 @@ function saveOfferKeyboard(code: string) {
   return {
     inline_keyboard: [
       [
-        { text: "Save", callback_data: `${CONFIRM_YES_PREFIX}${code}` },
-        { text: "Dismiss", callback_data: `${CONFIRM_NO_PREFIX}${code}` },
+        { text: "Yes", callback_data: `${CONFIRM_YES_PREFIX}${code}` },
+        { text: "No", callback_data: `${CONFIRM_NO_PREFIX}${code}` },
+        { text: "Another", callback_data: `${OTHER_NOTE_PREFIX}${code}` },
       ],
     ],
   };
@@ -882,6 +883,37 @@ async function handleConfirmCallback(
   return true;
 }
 
+/** "Other note" on a Save offer: retires that offer and lists other Notes for the same line, without a model call. */
+async function handleOtherNoteCallback(api: TelegramApi, update: NonNullable<TelegramUpdate["callback_query"]>, code: string): Promise<void> {
+  const chatId = update.message?.chat.id;
+  const messageId = update.message?.message_id;
+  const confirmation = consumeConfirmation(code);
+  const fields = confirmation?.payload as { slug?: unknown; section?: unknown; text?: unknown } | undefined;
+  if (
+    !confirmation ||
+    confirmation.action !== "offer_save" ||
+    chatId === undefined ||
+    messageId === undefined ||
+    confirmation.chatKey !== chatKeyFor(chatId) ||
+    typeof fields?.slug !== "string" ||
+    typeof fields.section !== "string" ||
+    typeof fields.text !== "string" ||
+    !isSaveSection(fields.section)
+  ) {
+    await api.answerCallback(update.id, "Expired or already used");
+    return;
+  }
+  try {
+    const slugs = otherNoteSlugs(fields.text, fields.slug, await noteIndexForRecall());
+    const view = otherNoteView(confirmation.chatKey, fields.section, fields.text, slugs, CONFIRM_YES_PREFIX);
+    await api.editMessageText(chatId, messageId, view.text, { reply_markup: view.reply_markup });
+  } catch (error) {
+    console.error("other note failed", error);
+    await api.editMessageText(chatId, messageId, "Could not list other notes.", { reply_markup: EMPTY_INLINE_KEYBOARD });
+  }
+  await api.answerCallback(update.id);
+}
+
 /**
  * Nudges are bundled into a larger message (Morning Update, a digest, the
  * monthly-1st post) alongside other buttons, so a tap never edits that
@@ -971,6 +1003,14 @@ export async function handleCallback(
   }
   if (data.startsWith(CONFIRM_NO_PREFIX)) {
     await handleConfirmCallback(api, update, data.slice(CONFIRM_NO_PREFIX.length), false);
+    return;
+  }
+  if (data.startsWith(OTHER_NOTE_PREFIX)) {
+    await handleOtherNoteCallback(api, update, data.slice(OTHER_NOTE_PREFIX.length));
+    return;
+  }
+  if (data === NEW_NOTE_DATA) {
+    await api.answerCallback(update.id, NEW_NOTE_HINT);
     return;
   }
   if (data.startsWith(REMINDER_PREFIX)) {

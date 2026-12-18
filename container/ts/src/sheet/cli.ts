@@ -5,7 +5,7 @@ import { listSpend, listSpendAll } from "./spend_list.js";
 import { RULES_TAB, readSheetRules } from "./rules.js";
 import { ensureSheetTabs } from "./sheets.js";
 import { hasFourthCard, hasThirdCard } from "./toml.js";
-import { OWNER1B_TARGET_FALLBACK, OWNER1_TX_HEADERS, TRANSACTIONS_TAB } from "./spend_cycle.js";
+import { OWNER1B_TARGET_FALLBACK, OWNER1_TX_HEADERS, TRANSACTIONS_TAB, sumMoney } from "./spend_cycle.js";
 import { upsertSpend, voidSpend } from "./spend_write.js";
 import { listEv } from "./ev_list.js";
 import { upsertEv, voidEv } from "./ev_write.js";
@@ -165,7 +165,19 @@ export async function runSheetCli(args: string[]): Promise<number> {
       for (const row of rows) {
         added.push(await upsertSpend({ owner, card, ...row }));
       }
-      writeJson(rows.length === 1 && voidIds.length === 0 ? added[0] : { voided: voidIds, added });
+      if (rows.length === 1 && voidIds.length === 0) {
+        writeJson(added[0]);
+        return 0;
+      }
+      // Code-owned totals: the model misadded a 12-row batch ($804.90 for $804.70).
+      const cycleDates = [...new Map(added.map((item) => [item.entry.cycle_start, item.entry.spent_on])).values()];
+      const summaries = await Promise.all(cycleDates.map((cycleDate) => listSpend({ owner, card, cycleDate })));
+      writeJson({
+        voided: voidIds,
+        added,
+        added_total: sumMoney(added.filter((item) => item.inserted).map((item) => item.entry.amount)),
+        telegram_totals: summaries.map((summary) => summary.telegram_totals).join("\n"),
+      });
       return 0;
     }
     if (args[0] === "spend" && args[1] === "list") {

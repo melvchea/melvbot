@@ -12,7 +12,8 @@ import type { LinkListMessage } from "./link_list.js";
 import { buildEvAddKeyboard, buildSpendAddKeyboard, buildSpendEditKeyboard, storeEvAddOffer, storeSpendAddOffer, storeSpendEditOffer } from "./prose_callbacks.js";
 import { previewSpendEntries, spendConfirmText, spendLabel, writeSpendEntries, type SpendAddDeps } from "./spend_add.js";
 import { planSpendEdit } from "./spend_edit.js";
-import type { SpendCard } from "../sheet/spend_cycle.js";
+import { normalizeSpendCard, type SpendCard } from "../sheet/spend_cycle.js";
+import { guessSpendCard } from "../memory/change_log.js";
 import { deliverSegments } from "./deliver_segments.js";
 import { previewEvEntry, writeEvEntry, type EvAddDeps } from "./ev_add.js";
 import { evShowReply, parseEvAddDirective, parseEvShowDirective, type EvAddDirective } from "../sheet/ev_prose.js";
@@ -55,6 +56,8 @@ export type ProseInterceptDeps = {
   ocrImage?: (bytes: Buffer) => Promise<string>;
   spendAdd?: SpendAddDeps;
   evAdd?: EvAddDeps;
+  /** Card for a spend line that names none, from spend history; null asks. */
+  guessSpendCard?: (merchants: string[]) => SpendCard | null;
 };
 
 /** Timeout for the external reads (Google, OCR) behind an instant reply. */
@@ -204,6 +207,16 @@ async function handleEvAdd({ api, chatId, ownerId, deps, state }: InterceptCtx, 
   return true;
 }
 
+function guessCardFromHistory(merchants: string[]): SpendCard | null {
+  try {
+    const guess = guessSpendCard(merchants);
+    return guess ? normalizeSpendCard(guess.owner, guess.card) : null;
+  } catch (error) {
+    console.error("spend card guess failed", error);
+    return null;
+  }
+}
+
 /** Card of the last spend add per chat, for "Vending $2 4 Oct" lines that name none. */
 const lastSpendCard = new Map<string, SpendCard>();
 
@@ -217,7 +230,14 @@ async function handleSpendOps(ctx: InterceptCtx, ops: SpendOp[]): Promise<boolea
     if (missing.noCard === "claude") {
       return false;
     }
-    await api.sendMessage(chatId, spendCardAsk());
+    // A guessed card never writes without a tap: a wrong guess would put money on another card's Sheet.
+    const guess = resolved.length === 1 ? (ctx.deps.guessSpendCard ?? guessCardFromHistory)(missing.entries.map((entry) => entry.merchant)) : null;
+    if (!guess) {
+      await api.sendMessage(chatId, spendCardAsk());
+      return true;
+    }
+    const nonce = storeSpendAddOffer({ card: guess, entries: missing.entries, chatKey: `telegram:${chatId}`, senderId: ctx.ownerId ?? 0 });
+    await api.sendMessage(chatId, spendConfirmText(guess, missing.entries, ["No card named: picked from your spend history."]), { reply_markup: buildSpendAddKeyboard(nonce, true) });
     return true;
   }
   for (const op of resolved) {

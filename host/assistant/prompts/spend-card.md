@@ -16,7 +16,7 @@ This turn: run `melvbot sheet rules`, then `melvbot sheet spend add|list|void`. 
 
 Example: `melvbot sheet spend add --owner {{owner2}} --card {{card2}} 2026-09-26 "McDonald's" 10.60`
 
-The CLI owns cycle mapping, dedupe, totals, `target`, `headroom`, `limit`, `owner2_threshold_exceeded` and `telegram_totals`, so never recalculate them. Copy `telegram_totals` from this turn's `list` JSON verbatim for each card's totals line; do not invent Headroom.
+The CLI owns cycle mapping, dedupe, totals, `target`, `headroom`, `limit`, `owner2_threshold_exceeded` and `telegram_totals`, so never recalculate them. Copy `telegram_totals` from this turn's `list` JSON verbatim for each card's totals line; do not invent Headroom. A several-row `spend add` returns `added_total` and `telegram_totals`: quote both verbatim, never add amounts yourself and never run `list` again for the total.
 
 - Wrong row: `void <id>` using an `id` from this turn's `list`, then `list` again.
 - "Whole sheet", "all entries" or "history": `sheet spend list --owner X --card Y --all` (plain `spend list` shows one cycle only). Never call one cycle "the entire sheet".

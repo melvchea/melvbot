@@ -9,7 +9,7 @@ import { LOADED_NOTE_IDLE_MS, setLoadedNote, takeLoadedNote, useLoadedNote } fro
 import { clearAllConfirmations, latestPendingConfirmationCode } from "../src/assistant/confirm.js";
 import { webPrefix } from "../src/assistant/web_prefix.js";
 import type { TelegramApi } from "../src/telegram/api.js";
-import { bareWebPrompt, handleNoteDirective, noteFooter, rememberQuestion } from "../src/telegram/note_session.js";
+import { bareWebPrompt, handleNoteDirective, NEW_NOTE_DATA, noteFooter, otherNoteSlugs, otherNoteView, rememberQuestion } from "../src/telegram/note_session.js";
 
 test("load with a question loads the note without pinning and hands the question on; unknown slug in 'x note' form goes to Claude", async () => {
   const api = { sendMessage: async () => ({ message_id: 5 }) } as unknown as TelegramApi;
@@ -67,4 +67,16 @@ test("web prefix forces a search and keeps the save instruction out of the query
     query: "does citi cover trip.com",
   });
   assert.equal(webPrefix("what did I save from latest internet").forced, false);
+});
+
+test("Other note lists up to two other Notes, never the declined or a guarded one, and each button stages its own save", () => {
+  clearAllConfirmations();
+  const rank = () => ["bank-save", "house-rules", "travel-cards", "nagoya-dec-2026", "family-eat"].map((slug, i) => ({ slug, score: 10 - i }));
+  assert.deepEqual(otherNoteSlugs("UOB cap S$50", "bank-save", [], rank), ["travel-cards", "nagoya-dec-2026"]);
+  const view = otherNoteView("telegram:44", "## History", "line", ["travel-cards"], "cfy:");
+  assert.equal(view.reply_markup.inline_keyboard[0][0].text, "travel-cards");
+  assert.match(view.reply_markup.inline_keyboard[0][0].callback_data, /^cfy:/);
+  assert.equal(view.reply_markup.inline_keyboard[1][0].callback_data, NEW_NOTE_DATA);
+  assert.notEqual(latestPendingConfirmationCode("telegram:44"), null);
+  assert.match(otherNoteView("telegram:44", "## History", "line", [], "cfy:").text, /^No other note fits/);
 });

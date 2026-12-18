@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { diffLines } from "../assistant/confirm.js";
 import { currentSourceRef } from "../source_ref.js";
 import { conversationDbPath } from "../assistant/conversation_store.js";
+import { normalizeMerchant } from "../sheet/spend_dedupe.js";
 
 export type ChangeLogEntry = {
   id: number;
@@ -97,6 +98,29 @@ export function recordChange(entry: {
         entry.chatKey ?? process.env.MELVBOT_CHAT_KEY ?? null,
       );
     return Number(result.lastInsertRowid);
+  } finally {
+    db.close();
+  }
+}
+
+/** The card a spend line most likely belongs on: where one of its merchants was last logged, else the card used last; null with no spend history. */
+export function guessSpendCard(merchants: string[], dbPath = conversationDbPath()): { owner: string; card: string } | null {
+  const db = openDb(dbPath);
+  try {
+    const rows = db
+      .prepare("SELECT after_json FROM change_log WHERE action = 'spend add' AND undone_at IS NULL AND after_json IS NOT NULL ORDER BY id DESC LIMIT 1000")
+      .all() as { after_json: string }[];
+    const logged = rows.flatMap((row) => {
+      try {
+        const entry = JSON.parse(row.after_json) as { owner?: unknown; card?: unknown; merchant?: unknown };
+        return typeof entry.owner === "string" && typeof entry.card === "string" ? [{ owner: entry.owner, card: entry.card, merchant: String(entry.merchant ?? "") }] : [];
+      } catch {
+        return [];
+      }
+    });
+    const wanted = new Set(merchants.map(normalizeMerchant).filter(Boolean));
+    const pick = logged.find((entry) => wanted.has(normalizeMerchant(entry.merchant))) ?? logged[0];
+    return pick ? { owner: pick.owner, card: pick.card } : null;
   } finally {
     db.close();
   }

@@ -34,7 +34,7 @@ export const OWNER2_TX_HEADERS = [
 
 export type SpendCard = { owner: "owner1" | "owner2"; card: "card1" | "card2" | "card3" | "card4" };
 
-const SPEND_CARDS: readonly SpendCard[] = [
+export const SPEND_CARDS: readonly SpendCard[] = [
   { owner: "owner1", card: "card1" },
   { owner: "owner2", card: "card2" },
   { owner: "owner1", card: "card3" },
@@ -93,6 +93,11 @@ export function spendCycle(
 
 export function moneyText(value: number): string {
   return value.toFixed(2);
+}
+
+/** Sums money strings in cents, so a batch total never drifts from float rounding. */
+export function sumMoney(amounts: string[]): string {
+  return moneyText(amounts.reduce((cents, amount) => cents + Math.round(parseMoney(amount) * 100), 0) / 100);
 }
 
 export function spendDedupeKey(parts: {

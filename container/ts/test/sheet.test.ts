@@ -6,7 +6,7 @@ import path from "node:path";
 import { cardLabel, displayNames } from "../src/profile.js";
 import { appendNamed } from "../src/sheet/sheets.js";
 import { SHEET_LOCK_STALE_MS, withSheetWriteLock } from "../src/sheet/sheet_lock.js";
-import { normalizeSpendCard, spendDedupeKey } from "../src/sheet/spend_cycle.js";
+import { normalizeSpendCard, spendDedupeKey, sumMoney } from "../src/sheet/spend_cycle.js";
 import { findNearDuplicateSpend } from "../src/sheet/spend_dedupe.js";
 import { listSpend, listSpendAll } from "../src/sheet/spend_list.js";
 import { setMelvbotEnv } from "./helpers/env.js";
@@ -149,4 +149,10 @@ test("normalizeSpendCard accepts ids, display names and the full label, rejects 
   assert.deepEqual(normalizeSpendCard(owner2.toUpperCase(), card2), expected);
   assert.deepEqual(normalizeSpendCard("owner2", cardLabel("owner2", "card2")), expected);
   assert.throws(() => normalizeSpendCard("owner1", "card2"), /unsupported owner\/card pair/);
+});
+
+test("sumMoney adds a batch in cents (a 12-row reply was misadded as 804.90)", () => {
+  const amounts = ["60.52", "3.20", "7.52", "11.97", "16.60", "24.25", "14.56", "31.15", "62.56", "8.09", "23.13", "541.15"];
+  assert.equal(sumMoney(amounts), "804.70");
+  assert.equal(sumMoney(["0.10", "0.20"]), "0.30");
 });

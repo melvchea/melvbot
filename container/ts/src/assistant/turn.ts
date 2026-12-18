@@ -413,7 +413,7 @@ export async function runTurn(rawOptions: RunTurnOptions, deps: RunTurnDeps = {}
     ms: Date.now() - startedAt,
     status,
     pendingConfirmation: outcome.pendingConfirmation,
-    noteSlug: loadedSlug ?? taggablePick(recall),
+    noteSlug: loadedSlug ?? taggablePick(recall, outcome.cliCmds),
     noteLoaded: loadedSlug !== null,
     usedWeb: prefetch !== null || outcome.toolNames.some((name) => /web_(search|fetch)/.test(name)),
     wroteNote: outcome.toolNames.some((name) => name.endsWith("offer_save")) || (outcome.cliCmds ?? []).some((cmd) => /^note (add|append-history|replace|prune)/.test(cmd)),

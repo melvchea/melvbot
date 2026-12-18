@@ -22,6 +22,8 @@ test("taggablePick drops weak and ambiguous picks (Kyoto question tagged fronten
   assert.equal(taggablePick({ ...pick, score: 2.3 }), null);
   assert.equal(taggablePick({ ...pick, ambiguous: true }), null);
   assert.equal(taggablePick({ ...pick, key: null }), null);
+  // Spend logging recalled bank-save by words alone and tagged the reply with it.
+  assert.equal(taggablePick(pick, ["sheet rules", "sheet spend"]), null);
 });
 
 test("note ranking ignores filler words, so `what` alone never picks a note", (t) => {

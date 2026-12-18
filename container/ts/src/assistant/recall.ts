@@ -17,8 +17,11 @@ export const RECALL_AMBIGUOUS_RATIO = 0.8;
 /** A recalled pick below this score is injected but never tagged: turn_log shows wrong tags at 1.8-2.6 and right ones from 3. */
 export const RECALL_TAG_MIN_SCORE = 3;
 
-/** The slug a reply may be tagged with: the pick only when it is clear (not ambiguous) and strong enough. */
-export function taggablePick(recall: { key: string | null; slug: string | null; score: number | null; ambiguous?: boolean }): string | null {
+/** The slug a reply may be tagged with: the pick only when it is clear (not ambiguous), strong enough and the turn was not spend logging. */
+export function taggablePick(recall: { key: string | null; slug: string | null; score: number | null; ambiguous?: boolean }, cliCmds: string[] = []): string | null {
+  if (cliCmds.some((cmd) => cmd.startsWith("sheet spend"))) {
+    return null;
+  }
   return recall.key !== null && !recall.ambiguous && (recall.score ?? 0) >= RECALL_TAG_MIN_SCORE ? recall.slug : null;
 }
 

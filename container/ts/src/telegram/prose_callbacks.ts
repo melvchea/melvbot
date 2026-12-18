@@ -12,6 +12,7 @@ export const EV_ADD_PREFIX = `${PROSE_CALLBACK_PREFIX}ba:`;
 
 export const PROSE_CONFIRM = "yes";
 export const PROSE_CANCEL = "cancel";
+export const PROSE_ANOTHER = "another";
 
 type SpendAddOffer = {
   card: SpendCard;
@@ -105,15 +106,29 @@ export function buildEvAddKeyboard(nonce: string): {
   };
 }
 
-export function buildSpendAddKeyboard(nonce: string): {
+/** Yes | No, plus Another (pick a different card) when the card was guessed rather than named. */
+export function buildSpendAddKeyboard(nonce: string, another = false): {
   inline_keyboard: { text: string; callback_data: string }[][];
 } {
   return {
     inline_keyboard: [
       [
-        { text: "Confirm", callback_data: `${SPEND_ADD_PREFIX}${nonce}:${PROSE_CONFIRM}` },
-        { text: "Cancel", callback_data: `${SPEND_ADD_PREFIX}${nonce}:${PROSE_CANCEL}` },
+        { text: "Yes", callback_data: `${SPEND_ADD_PREFIX}${nonce}:${PROSE_CONFIRM}` },
+        { text: "No", callback_data: `${SPEND_ADD_PREFIX}${nonce}:${PROSE_CANCEL}` },
+        ...(another ? [{ text: "Another", callback_data: `${SPEND_ADD_PREFIX}${nonce}:${PROSE_ANOTHER}` }] : []),
       ],
+    ],
+  };
+}
+
+/** One button per card: a tap logs there (the user picked it). */
+export function buildSpendCardKeyboard(choices: { label: string; nonce: string }[]): {
+  inline_keyboard: { text: string; callback_data: string }[][];
+} {
+  return {
+    inline_keyboard: [
+      ...choices.map((choice) => [{ text: choice.label, callback_data: `${SPEND_ADD_PREFIX}${choice.nonce}:${PROSE_CONFIRM}` }]),
+      ...(choices[0] ? [[{ text: "No", callback_data: `${SPEND_ADD_PREFIX}${choices[0].nonce}:${PROSE_CANCEL}` }]] : []),
     ],
   };
 }
@@ -121,7 +136,7 @@ export function buildSpendAddKeyboard(nonce: string): {
 export function parseProseCallback(
   data: string,
 ):
-  | { kind: "spend_add"; nonce: string; choice: typeof PROSE_CONFIRM | typeof PROSE_CANCEL }
+  | { kind: "spend_add"; nonce: string; choice: typeof PROSE_CONFIRM | typeof PROSE_CANCEL | typeof PROSE_ANOTHER }
   | { kind: "spend_edit"; nonce: string; choice: typeof PROSE_CONFIRM | typeof PROSE_CANCEL }
   | { kind: "ev_add"; nonce: string; choice: typeof PROSE_CONFIRM | typeof PROSE_CANCEL }
   | null {
@@ -133,7 +148,7 @@ export function parseProseCallback(
     }
     const nonce = payload.slice(0, split);
     const choice = payload.slice(split + 1);
-    if (choice === PROSE_CONFIRM || choice === PROSE_CANCEL) {
+    if (choice === PROSE_CONFIRM || choice === PROSE_CANCEL || choice === PROSE_ANOTHER) {
       return { kind: "spend_add", nonce, choice };
     }
     return null;

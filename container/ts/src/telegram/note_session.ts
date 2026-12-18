@@ -3,12 +3,17 @@ import { offerDismissedRecently } from "../assistant/conversation_store.js";
 import { webPrefix } from "../assistant/web_prefix.js";
 import { setLoadedNote, takeLoadedNote } from "../assistant/loaded_note.js";
 import { hashOfferSavePayload } from "../assistant/tools.js";
+import { rankNotes, type RankableNote } from "../assistant/recall.js";
 import { PROCEDURE_NOTE_SLUGS } from "../note/note_schema.js";
 import { getNote, NO_HISTORY_WRITE_SLUGS } from "../note/notes.js";
 import { loadNotesToml } from "../sheet/toml.js";
 import type { TelegramApi } from "./api.js";
 
 export const UNLOAD_NOTE_DATA = "ul:";
+export const OTHER_NOTE_PREFIX = "on:";
+export const NEW_NOTE_DATA = "nn:";
+export const NEW_NOTE_HINT = 'Send "save to new note <name>: …"';
+const OTHER_NOTE_MAX = 2;
 const SAVE_TEXT_MAX_CHARS = 400;
 const QUOTED_MAX_CHARS = 2000;
 
@@ -135,4 +140,25 @@ export function noteFooter(input: FooterInput, deps: NoteSessionDeps = {}): Note
   const summary = `${label ? `${label}\n\n` : ""}Save to ${noteSlug}?\n• ${saveText}`;
   const offer = createConfirmation(chatKey, "offer_save", { slug: noteSlug, section, text: saveText, payloadHash: hashOfferSavePayload(noteSlug, section, saveText) }, summary);
   return { text: summary, offer };
+}
+
+/** Up to two other Notes a declined Save offer could go to, ranked on the saved text; never the declined one or a Note that steers behaviour. */
+export function otherNoteSlugs(text: string, declined: string, notes: readonly RankableNote[], rank: typeof rankNotes = rankNotes): string[] {
+  return rank(text, notes)
+    .map((entry) => entry.slug)
+    .filter((slug) => slug !== declined && !NO_HISTORY_WRITE_SLUGS.has(slug) && !(PROCEDURE_NOTE_SLUGS as readonly string[]).includes(slug))
+    .slice(0, OTHER_NOTE_MAX);
+}
+
+/** Re-stages the same Save line once per other Note: a tap on a Note's button saves there; New note explains how to make one. */
+export function otherNoteView(chatKey: string, section: string, text: string, slugs: string[], yesPrefix: string) {
+  const rows = slugs.map((slug) => {
+    const payloadHash = hashOfferSavePayload(slug, section, text);
+    const offer = createConfirmation(chatKey, "offer_save", { slug, section, text, payloadHash }, `Save to ${slug}?\n• ${text}`);
+    return [{ text: slug, callback_data: `${yesPrefix}${offer.code}` }];
+  });
+  return {
+    text: slugs.length > 0 ? `Save to which note?\n• ${text}` : `No other note fits. ${NEW_NOTE_HINT}\n• ${text}`,
+    reply_markup: { inline_keyboard: [...rows, [{ text: "New note", callback_data: NEW_NOTE_DATA }]] },
+  };
 }
