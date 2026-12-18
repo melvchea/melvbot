@@ -14,7 +14,7 @@ import { runTurn } from "../assistant/turn.js";
 import { loadAssistantToml } from "../assistant/toml.js";
 import { googleTokenPath, tasksCreate, tasksSearch, tasksDueOrOverdue, type DueTask } from "../google/http.js";
 import { listMergedAgenda } from "../reminders/agenda.js";
-import { dueTaskLines, formatEventLines, sgtToday } from "../reminders/format.js";
+import { dueTaskLines, formatEventLines, sgtToday, taskLinkEntities } from "../reminders/format.js";
 import { prefetchNewsData, type Headline } from "./news.js";
 import { extractReceiptCandidates, formatDigestMessage, type GraphMessage, type SentMessage } from "../outlook/digest_format.js";
 import { listInboxMessages, listReplyContext } from "../outlook/graph.js";
@@ -65,6 +65,7 @@ const SCRIPT_TIMEOUT_MS = 120_000;
 export async function notifyReminderText(
   job: Pick<CronJob, "id">,
   text: string,
+  entities: ReturnType<typeof taskLinkEntities> = [],
   io = {
     reviewJobId: () => loadNudgesToml().monthlyReviewJobId,
     review: tryBuildMonthlyReviewBlock,
@@ -74,40 +75,41 @@ export async function notifyReminderText(
 ): Promise<void> {
   const monthlyReview = job.id === io.reviewJobId() ? await io.review() : null;
   if (monthlyReview) {
-    await io.withButtons(`${text}\n\n${monthlyReview.text}`, nudgeButtonsKeyboard(monthlyReview.buttons));
+    await io.withButtons(`${text}\n\n${monthlyReview.text}`, nudgeButtonsKeyboard(monthlyReview.buttons), entities);
   } else {
-    await io.plain(text);
+    await io.plain(text, entities);
   }
 }
 
-/** Each bullet of a code-rendered reminder becomes a Task due today (skipped if already open), so the 19:15 sweep re-alerts it. Never blocks the Telegram post. */
+/** Each bullet of a code-rendered reminder becomes a Task due today (skipped if already open), so the 19:15 sweep re-alerts it. Returns each bullet's task link for the post. Never blocks the Telegram post. */
 export async function createReminderTasks(
   text: string,
   now = new Date(),
   io = { search: tasksSearch, create: tasksCreate },
-): Promise<boolean> {
+): Promise<{ allDone: boolean; tasks: { title: string; webViewLink?: string }[] }> {
   const due = sgtToday(now);
+  const tasks: { title: string; webViewLink?: string }[] = [];
   const lines = text.split("\n").filter((l) => l.startsWith("•"));
   let allDone = lines.length > 0;
   for (const line of lines) {
     const title = line.slice(1).trim();
     try {
-      const open = await io.search(title);
-      if (!open.some((t) => t.title === title && t.due.startsWith(due))) {
-        await io.create({ title, due });
-      }
+      const open = await io.search(title, { links: true });
+      const task = open.find((t) => t.title === title && t.due.startsWith(due)) ?? (await io.create({ title, due }));
+      tasks.push({ title, webViewLink: task.webViewLink });
     } catch (error) {
       allDone = false;
       console.error(`reminder task failed: ${title}`, error);
     }
   }
-  return allDone;
+  return { allDone, tasks };
 }
 
 /** Creates the Tasks first, then posts the reminder with a `Google Tasks created` footer only when every bullet has one. */
-async function postReminderWithTasks(text: string, post: (text: string) => Promise<unknown>): Promise<string> {
-  const full = (await createReminderTasks(text)) ? `${text}\n\nGoogle Tasks created` : text;
-  await post(full);
+async function postReminderWithTasks(text: string, post: (text: string, entities: ReturnType<typeof taskLinkEntities>) => Promise<unknown>): Promise<string> {
+  const { allDone, tasks } = await createReminderTasks(text);
+  const full = allDone ? `${text}\n\nGoogle Tasks created` : text;
+  await post(full, taskLinkEntities(full, tasks));
   return full;
 }
 
@@ -227,26 +229,30 @@ async function replaceRecorded(ids: (number | null)[], statePath: string): Promi
   await replacePriorMessages(new TelegramApi(token), Number(dest), ids.filter((id): id is number => id !== null), statePath);
 }
 
-async function telegramNotify(text: string): Promise<number | null> {
+async function telegramNotify(text: string, entities: ReturnType<typeof taskLinkEntities> = []): Promise<number | null> {
   const dest = chatId();
   const token = botToken();
   if (!dest || !token) {
     return null;
   }
   const api = new TelegramApi(token);
-  const sent = await api.sendMessage(Number(dest), clip(text));
+  const sent = await api.sendMessage(Number(dest), clip(text), entities.length ? { entities } : {});
   requireSent(sent);
   return sentMessageId(sent);
 }
 
-async function telegramNotifyWithButtons(text: string, keyboard: ReturnType<typeof nudgeButtonsKeyboard>): Promise<number | null> {
+async function telegramNotifyWithButtons(
+  text: string,
+  keyboard: ReturnType<typeof nudgeButtonsKeyboard>,
+  entities: ReturnType<typeof taskLinkEntities> = [],
+): Promise<number | null> {
   const dest = chatId();
   const token = botToken();
   if (!dest || !token) {
     return null;
   }
   const api = new TelegramApi(token);
-  const sent = await api.sendMessage(Number(dest), clip(text), { reply_markup: keyboard });
+  const sent = await api.sendMessage(Number(dest), clip(text), { reply_markup: keyboard, ...(entities.length ? { entities } : {}) });
   requireSent(sent);
   return sentMessageId(sent);
 }
@@ -595,14 +601,14 @@ async function executeJob(job: CronJob): Promise<string> {
     if (text === null) {
       return SILENT_OUTPUT;
     }
-    return postReminderWithTasks(text, (full) => notifyReminderText(job, full));
+    return postReminderWithTasks(text, (full, entities) => notifyReminderText(job, full, entities));
   }
   if (isMonthlyReminderPrompt(job.prompt)) {
     const text = renderMonthlyReminder(job.prompt, new Date());
     if (text === null) {
       return SILENT_OUTPUT;
     }
-    return postReminderWithTasks(text, (full) => notifyReminderText(job, full));
+    return postReminderWithTasks(text, (full, entities) => notifyReminderText(job, full, entities));
   }
   let prompt = job.prompt;
   let dailyTasks: DueTask[] = [];

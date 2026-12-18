@@ -89,12 +89,12 @@ export function dueTaskLines(tasks: readonly DueTask[]): string[] {
   return tasks.map((task) => `• ${task.title} · ${task.label}`);
 }
 
-/** `text_link` entities over the titles of the dueTaskLines bullets found in `text`. */
-export function taskLinkEntities(text: string, tasks: readonly DueTask[]): { type: "text_link"; offset: number; length: number; url: string }[] {
+/** `text_link` entities over the task titles of the bullets found in `text`: `• title`, or `• title · label` for due tasks. */
+export function taskLinkEntities(text: string, tasks: readonly { title: string; label?: string; webViewLink?: string }[]): { type: "text_link"; offset: number; length: number; url: string }[] {
   const entities: ReturnType<typeof taskLinkEntities> = [];
   let from = 0;
   for (const task of tasks) {
-    const at = text.indexOf(`• ${task.title} · ${task.label}`, from);
+    const at = text.indexOf(task.label ? `• ${task.title} · ${task.label}` : `• ${task.title}`, from);
     if (at < 0 || !task.webViewLink) {
       continue;
     }

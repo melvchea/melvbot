@@ -241,8 +241,8 @@ export async function tasksList(maxResults = 20, tasklist = "@default"): Promise
 /** Tasks API has no search: page through the list and keep tasks whose title or notes contain `query` (case-insensitive). */
 export async function tasksSearch(
   query: string,
-  options: { completed?: boolean; tasklist?: string } = {},
-): Promise<TaskJson[]> {
+  options: { completed?: boolean; tasklist?: string; links?: boolean } = {},
+): Promise<(TaskJson & { webViewLink?: string })[]> {
   const needle = query.toLowerCase();
   const found: TaskJson[] = [];
   let pageToken = "";
@@ -271,6 +271,7 @@ export async function tasksSearch(
           due: task.due ?? "",
           completed: task.completed ?? "",
           notes,
+          ...(options.links ? { webViewLink: (task as { webViewLink?: string }).webViewLink } : {}),
         });
       }
     }
@@ -346,7 +347,7 @@ export async function tasksCreate(options: {
   due?: string;
   notes?: string;
   tasklist?: string;
-}): Promise<{ status: string; id: string; title: string }> {
+}): Promise<{ status: string; id: string; title: string; webViewLink?: string }> {
   const tasklist = options.tasklist ?? "@default";
   const body: Record<string, string> = { title: options.title };
   if (options.due) {
@@ -358,8 +359,8 @@ export async function tasksCreate(options: {
   const result = (await googleJson(
     `https://www.googleapis.com/tasks/v1/lists/${encodeURIComponent(tasklist)}/tasks`,
     { method: "POST", body: JSON.stringify(body) },
-  )) as { id?: string; title?: string };
-  return { status: "created", id: result.id ?? "", title: result.title ?? "" };
+  )) as { id?: string; title?: string; webViewLink?: string };
+  return { status: "created", id: result.id ?? "", title: result.title ?? "", webViewLink: result.webViewLink };
 }
 
 export async function tasksUpdate(
