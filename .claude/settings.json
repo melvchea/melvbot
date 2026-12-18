@@ -107,6 +107,16 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/melvbot-storage/host/libexec/opus-nudge"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
