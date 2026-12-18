@@ -164,8 +164,17 @@ test("Another on a guessed card lists the other cards; tapping one logs there", 
   const row = (sent[0].extra?.reply_markup?.inline_keyboard[0] ?? []) as { text?: string; callback_data: string }[];
   assert.deepEqual(row.map((b) => b.text), ["Yes", "No", "Another"]);
   let markup: { inline_keyboard: { text: string; callback_data: string }[][] } | undefined;
-  const api = { ...mockApi(), editMessageText: async (_c: number, _m: number, _t: string, extra?: { reply_markup?: typeof markup }) => ((markup = extra?.reply_markup), null) };
-  const tap = (data: string) => handleProseCallback(api as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: 80 }, message_id: 9 } } as never, { spendAdd: { preview: async () => ({ needsConfirm: false, summary: "" }), run: async (argv: string[]) => (written.push(argv), JSON.stringify({ inserted: true })), totals: async () => "" } });
+  const api = {
+    ...mockApi(),
+    editMessageText: async (_c: number, _m: number, _t: string, extra?: { reply_markup?: typeof markup }) => {
+      markup = extra?.reply_markup;
+      return null;
+    },
+  };
+  const tap = (data: string) => handleProseCallback(api as never, { id: "1", data, from: { id: 7 }, message: { chat: { id: 80 }, message_id: 9 } } as never, { spendAdd: { preview: async () => ({ needsConfirm: false, summary: "" }), run: async (argv: string[]) => {
+          written.push(argv);
+          return JSON.stringify({ inserted: true });
+        }, totals: async () => "" } });
   await tap(row[2].callback_data);
   const cardTwo = markup?.inline_keyboard.find((r) => r[0].text === "Bob CardTwo")?.[0].callback_data;
   assert.ok(cardTwo, "CardTwo is offered");
