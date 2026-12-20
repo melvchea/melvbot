@@ -1,11 +1,11 @@
 #!/bin/sh
 # Sourced by daily-maint-melvbot.sh. Nightly, age-gated upgrade of @anthropic-ai/claude-agent-sdk:
 # act only when npm's latest is newer than the package-lock version AND was published at least
-# CLAUDE_SDK_MIN_AGE_DAYS ago. Then npm install, type check, full tests, deploy and the post-maint
-# checks; any failure restores package.json/package-lock.json, reinstalls, and redeploys if the
-# deploy already ran. On success commits only the two package files to main and pushes (push
-# failure = warning, no rollback).
-# ddeploy runs with --no-ci: the bump is uncommitted until after deploy and tests already passed.
+# CLAUDE_SDK_MIN_AGE_DAYS ago, and the checkout is a clean main matching GitHub. Then npm install
+# (no install scripts), type check, full tests, commit the two package files, push, wait for CI,
+# deploy and run the post-maint checks. Any failure reverts the commit (and pushes the revert),
+# restores the packages and redeploys if the deploy already ran.
+# The unit runs as root: npm, git, tests and ddeploy run as the repo owner.
 # Expects LOG, MELVBOT_REPO, log(), record_change(), record_fail_detail(), mark_warn(),
 # run_post_maint_functional_tests(). MAINT_DRY_RUN=1 only checks and logs.
 
@@ -18,12 +18,54 @@ _sdk_installed() {
     jq -r --arg p "node_modules/$CLAUDE_SDK_PKG" '.packages[$p].version // empty' "$CLAUDE_SDK_TS_DIR/package-lock.json"
 }
 
+CLAUDE_SDK_USER="${CLAUDE_SDK_USER:-melvbot}"
+CLAUDE_SDK_CI_GATE="${CLAUDE_SDK_CI_GATE:-$MELVBOT_REPO/../host/libexec/ci-gate}"
+CLAUDE_SDK_CI_TRIES="${CLAUDE_SDK_CI_TRIES:-40}" # x 30 s = 20 min
+
 # systemd runs this without HOME; dverify/ddeploy resolve the repo from $HOME.
-_sdk_in_ts() { (cd "$CLAUDE_SDK_TS_DIR" && HOME="${HOME:-/home/melvbot}" "$@" >>"$LOG" 2>&1); }
+_sdk_as_user() {
+    if [ "$(id -u)" = 0 ]; then
+        runuser -u "$CLAUDE_SDK_USER" -- env HOME="/home/$CLAUDE_SDK_USER" PATH="$PATH" "$@"
+    else
+        HOME="${HOME:-/home/$CLAUDE_SDK_USER}" "$@"
+    fi
+}
+
+_sdk_in_ts() { (cd "$CLAUDE_SDK_TS_DIR" && _sdk_as_user "$@" >>"$LOG" 2>&1); }
+
+_sdk_git() { _sdk_as_user git -C "$MELVBOT_REPO" "$@"; }
+
+_sdk_commit() {
+    _sdk_git commit -q -m "Update packages" -m "Co-Authored-By: Claude <noreply@anthropic.com>" "$@" >>"$LOG" 2>&1
+}
+
+_sdk_push() { _sdk_git push -q origin main >>"$LOG" 2>&1; }
+
+# The push must carry this bump and nothing else, and ddeploy refuses a dirty tree.
+_sdk_ready() {
+    [ "$(_sdk_git branch --show-current 2>>"$LOG")" = main ] \
+        && [ -z "$(_sdk_git status --porcelain --untracked-files=no 2>>"$LOG")" ] \
+        && _sdk_git fetch -q origin main >>"$LOG" 2>&1 \
+        && [ "$(_sdk_git rev-parse HEAD)" = "$(_sdk_git rev-parse origin/main)" ]
+}
+
+_sdk_wait_ci() {
+    _sha="$(_sdk_git rev-parse HEAD)" || return 1
+    _i=0
+    while [ "$_i" -lt "$CLAUDE_SDK_CI_TRIES" ]; do
+        case "$(_sdk_as_user "$CLAUDE_SDK_CI_GATE" "$_sha")" in
+            pass) return 0 ;;
+            fail) return 1 ;;
+        esac
+        _i=$((_i + 1))
+        sleep 30
+    done
+    return 1
+}
 
 _sdk_restore() {
-    cp "$1/package.json" "$1/package-lock.json" "$CLAUDE_SDK_TS_DIR/"
-    _sdk_in_ts npm ci --cache "$1/npm"
+    _sdk_as_user cp "$1/package.json" "$1/package-lock.json" "$CLAUDE_SDK_TS_DIR/"
+    _sdk_in_ts npm ci --ignore-scripts --cache "$1/npm"
 }
 
 run_claude_sdk_update() {
@@ -50,41 +92,42 @@ run_claude_sdk_update() {
         return 0
     fi
 
-    _tmp="$(mktemp -d)" || return 1
-    cp "$CLAUDE_SDK_TS_DIR/package.json" "$CLAUDE_SDK_TS_DIR/package-lock.json" "$_tmp/"
-    # Other pending edits in the package files: upgrade but leave them out of our commit.
-    _dirty=0
-    git -C "$MELVBOT_REPO" diff --quiet HEAD -- ts/package.json ts/package-lock.json || _dirty=1
+    if ! _sdk_ready; then
+        log "claude sdk: checkout is not a clean, current main; holding $_old"
+        mark_warn "claude sdk held"
+        return 0
+    fi
+
+    _tmp="$(_sdk_as_user mktemp -d)" || return 1
+    _sdk_as_user cp "$CLAUDE_SDK_TS_DIR/package.json" "$CLAUDE_SDK_TS_DIR/package-lock.json" "$_tmp/"
+    _committed=0
+    _pushed=0
     _deployed=0
     _step=install
-    if _sdk_in_ts npm install "$CLAUDE_SDK_PKG@$_new" --save --cache "$_tmp/npm" \
+    if _sdk_in_ts npm install "$CLAUDE_SDK_PKG@$_new" --save --ignore-scripts --cache "$_tmp/npm" \
         && _step=typecheck && _sdk_in_ts dverify --check \
         && _step=tests && _sdk_in_ts dverify --all \
-        && _step=ddeploy && _deployed=1 && _sdk_in_ts ddeploy --no-ci \
+        && _step=commit && _sdk_commit -- ts/package.json ts/package-lock.json && _committed=1 \
+        && _step=push && _sdk_push && _pushed=1 \
+        && _step=ci && _sdk_wait_ci \
+        && _step=ddeploy && _deployed=1 && _sdk_in_ts ddeploy \
         && _step=post-maint && run_post_maint_functional_tests; then
         :
     else
         log "claude sdk: $_new failed at $_step; rolling back to $_old"
+        if [ "$_pushed" = 1 ]; then
+            _sdk_git revert --no-commit HEAD >>"$LOG" 2>&1 && _sdk_commit && _sdk_push \
+                || log "claude sdk: could not push the revert; check main"
+        elif [ "$_committed" = 1 ]; then
+            _sdk_git reset -q HEAD~1 >>"$LOG" 2>&1
+        fi
         _sdk_restore "$_tmp"
         [ "$_deployed" = 1 ] && _sdk_in_ts ddeploy --no-ci
         record_fail_detail "claude sdk update" "$_new failed at $_step; rolled back to $_old"
-        rm -rf "$_tmp"
+        _sdk_as_user rm -rf "$_tmp"
         return 1
     fi
-    rm -rf "$_tmp"
+    _sdk_as_user rm -rf "$_tmp"
     record_change "claude-agent-sdk" "$_old" "$_new"
-    if [ "$_dirty" = 1 ]; then
-        log "claude sdk: upgraded $_old -> $_new; package files had other changes, not committing"
-        return 0
-    fi
-    if git -C "$MELVBOT_REPO" commit -q -m "deps: claude-agent-sdk $_old -> $_new (nightly, age-gated)
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- ts/package.json ts/package-lock.json >>"$LOG" 2>&1; then
-        git -C "$MELVBOT_REPO" push -q origin main >>"$LOG" 2>&1 \
-            || { log "claude sdk: push failed"; mark_warn "claude sdk push"; }
-    else
-        log "claude sdk: commit failed"
-        mark_warn "claude sdk commit"
-    fi
     return 0
 }

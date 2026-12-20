@@ -681,11 +681,11 @@ run_journal_vacuum() {
     journalctl --vacuum-size="$JOURNAL_VACUUM_SIZE" >> "$LOG" 2>&1
 }
 
-# Sunday only. Pull newer base layers, rebuild, and recreate the container
-# only when the tagged image ID actually changed.
+# Sunday only. Pull newer base layers, rebuild without cache (else apt-get upgrade
+# never reruns), and recreate the container only when the tagged image ID changed.
 run_weekly_melvbot_rebuild() {
     _old="$(docker image inspect -f '{{.Id}}' melvbot-ts:latest 2>/dev/null || true)"
-    docker compose -f "$COMPOSE_FILE" build --pull melvbot >> "$LOG" 2>&1 || return 1
+    docker compose -f "$COMPOSE_FILE" build --pull --no-cache melvbot >> "$LOG" 2>&1 || return 1
     _new="$(docker image inspect -f '{{.Id}}' melvbot-ts:latest)" || return 1
     if [ "$_old" = "$_new" ]; then
         return 0

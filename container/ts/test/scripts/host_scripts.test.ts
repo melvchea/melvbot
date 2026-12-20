@@ -108,12 +108,12 @@ async function runWeeklyRebuild(c: RebuildCase): Promise<{ status: number | null
 test("weekly rebuild on Sunday recreates the container only when the image ID changed", async () => {
   const changed = await runWeeklyRebuild({ day: "7", imageChanged: true });
   assert.equal(changed.status, 0);
-  assert.match(changed.docker, /build --pull melvbot/);
+  assert.match(changed.docker, /build --pull --no-cache melvbot/);
   assert.match(changed.docker, /up -d --force-recreate melvbot/);
 
   const unchanged = await runWeeklyRebuild({ day: "7", imageChanged: false });
   assert.equal(unchanged.status, 0);
-  assert.match(unchanged.docker, /build --pull melvbot/);
+  assert.match(unchanged.docker, /build --pull --no-cache melvbot/);
   assert.doesNotMatch(unchanged.docker, /up -d/);
 });
 
@@ -144,6 +144,77 @@ test("sdk update steps get a HOME when systemd runs the script without one", asy
     assert.equal(run.status, 0);
     assert.match(readFileSync(log, "utf8"), /^home=\/home\/melvbot$/m);
   });
+});
+
+// Full SDK upgrade with git, npm and the helpers stubbed; every call lands in one log.
+async function runSdkUpdate(c: { ci?: string; dirty?: boolean }): Promise<{ status: number | null; calls: string }> {
+  return withTempDir("sdk-update-", (dir) => {
+    const bin = path.join(dir, "bin");
+    const calls = path.join(dir, "calls.log");
+    mkdirSync(bin);
+    const stub = (name: string, body = ""): void =>
+      writeExecutable(path.join(bin, name), `echo "${name} $*" >> "${calls}"\n${body}`);
+    stub("npm");
+    stub("dverify");
+    stub("ddeploy");
+    stub("ci-gate", `echo ${c.ci ?? "pass"}`);
+    stub("curl", `echo '{"dist-tags":{"latest":"2.0.0"},"time":{"2.0.0":"2020-01-01T00:00:00Z"}}'`);
+    stub(
+      "git",
+      [
+        `case "$*" in`,
+        `  *show-current*) echo main ;;`,
+        `  *--porcelain*) ${c.dirty ? "echo ' M x'" : ":"} ;;`,
+        `  *rev-parse*) echo abc ;;`,
+        `esac`,
+      ].join("\n"),
+    );
+    writeExecutable(path.join(bin, "id"), "echo 0");
+    writeExecutable(path.join(bin, "runuser"), 'shift 3\nexec "$@"');
+    writeFileSync(path.join(dir, "package.json"), "{}");
+    writeFileSync(
+      path.join(dir, "package-lock.json"),
+      JSON.stringify({ packages: { "node_modules/@anthropic-ai/claude-agent-sdk": { version: "1.0.0" } } }),
+    );
+    const prelude = ["log", "record_change", "record_fail_detail", "mark_warn", "run_post_maint_functional_tests"]
+      .map((fn) => `${fn}() { :; }`)
+      .join("; ");
+    const run = spawnSync("sh", ["-c", `${prelude}; . "$0"; run_claude_sdk_update`, "./daily-maint-claude-sdk.sh"], {
+      cwd: scriptsDir,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        LOG: path.join(dir, "log"),
+        MELVBOT_REPO: dir,
+        CLAUDE_SDK_TS_DIR: dir,
+        CLAUDE_SDK_CI_GATE: path.join(bin, "ci-gate"),
+      },
+      encoding: "utf8",
+    });
+    return { status: run.status, calls: readFileSync(calls, "utf8") };
+  });
+}
+
+test("sdk update deploys only after the push passes CI, without install scripts", async () => {
+  const { status, calls } = await runSdkUpdate({});
+  assert.equal(status, 0);
+  assert.match(calls, /npm install .*--ignore-scripts/);
+  assert.match(calls, /commit -q -m Update packages/);
+  assert.match(calls, /push -q origin main[^]*ci-gate abc[^]*ddeploy \n/);
+  assert.doesNotMatch(calls, /--no-ci/);
+});
+
+test("sdk update reverts and never deploys when CI fails", async () => {
+  const { status, calls } = await runSdkUpdate({ ci: "fail" });
+  assert.notEqual(status, 0);
+  assert.match(calls, /revert --no-commit HEAD[^]*push -q origin main/);
+  assert.doesNotMatch(calls, /^ddeploy/m);
+});
+
+test("sdk update holds when the checkout has local changes", async () => {
+  const { status, calls } = await runSdkUpdate({ dirty: true });
+  assert.equal(status, 0);
+  assert.doesNotMatch(calls, /^(npm|ddeploy)|push/m);
 });
 
 // apt age gate: security waits one night, the rest 3 days, kernel/docker 7 days even from -security.
