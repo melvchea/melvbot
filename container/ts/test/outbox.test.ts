@@ -11,7 +11,10 @@ import {
 /** An outbox on a fake clock, and one send of `execute` through it. */
 async function send(execute: () => Promise<string>) {
   const clock = { now: 0 };
-  const outbox = new TelegramOutbox({ clock: () => clock.now, sleep: async (seconds) => void (clock.now += Math.max(0, seconds)) });
+  const sleep = async (seconds: number) => {
+    clock.now += Math.max(0, seconds);
+  };
+  const outbox = new TelegramOutbox({ clock: () => clock.now, sleep });
   const result = await outbox.enqueue("send:1:hi", { execute, priority: SEND_PRIORITY, queuedAt: 0, chatId: 1 });
   await outbox.close();
   return { result, waited: clock.now };
