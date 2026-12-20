@@ -5,7 +5,7 @@ input=$(cat)
 msg=$(jq -r '.last_assistant_message // ""' <<<"$input")
 block() { echo "$1" >&2; exit 2; }
 if [ "$(jq -r '.stop_hook_active // false' <<<"$input")" != true ] &&
-  grep -Eiq '! *(dpush|ddeploy)|(run|type|paste) +`?(dpush|ddeploy)' <<<"$msg"; then
+  grep -Eiq '! *(dpush|ddeploy)|(^|[.:] +|please |you (can |should |need to )?)(run|type|paste) +`?(dpush|ddeploy)' <<<"$msg"; then
   block "Do not tell the user to run dpush or ddeploy: run it yourself as a bare Bash call (its permission prompt is the yes/no)."
 fi
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)

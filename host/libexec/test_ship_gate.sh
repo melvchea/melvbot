@@ -27,6 +27,10 @@ gate() { # gate <message> [ci]: exit status of the hook
 expect() { [ "$2" = "$3" ] || { echo "FAIL: $1: got $3, want $2" >&2; exit 1; }; }
 
 expect "paste request blocked" 2 "$(gate 'Run ! ddeploy now.')"
+expect "request without ! blocked" 2 "$(gate 'Please run dpush.')"
+mkdir -p "${tmp}/state" && echo "$(git rev-parse HEAD:container) id" >"${tmp}/state/ddeploy-tree"
+expect "describing the hook passes" 0 "$(gate 'It makes me run `dpush` when needed.')"
+rm "${tmp}/state/ddeploy-tree"
 expect "undeployed but CI not green passes" 0 "$(gate 'done' wait)"
 expect "green and undeployed blocks" 2 "$(gate 'done')"
 expect "same deploy asked once" 0 "$(gate 'done')"
