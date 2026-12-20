@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Stop hook: before a turn ends, make Claude run dpush / ddeploy so their permission prompts ask the user
+# yes/no, and never let it tell the user to paste them. Blocks once per change set, so a "no" sticks.
+input=$(cat)
+msg=$(jq -r '.last_assistant_message // ""' <<<"$input")
+block() { echo "$1" >&2; exit 2; }
+if [ "$(jq -r '.stop_hook_active // false' <<<"$input")" != true ] &&
+  grep -Eiq '! *(dpush|ddeploy)|(run|type|paste) +`?(dpush|ddeploy)' <<<"$msg"; then
+  block "Do not tell the user to run dpush or ddeploy: run it yourself as a bare Bash call (its permission prompt is the yes/no)."
+fi
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+cd "${SHIP_GATE_REPO:-$here/../..}" || exit 0
+[ "$(git branch --show-current)" = main ] || exit 0
+state=${XDG_STATE_HOME:-$HOME/.local/state}
+
+once() { # once <name> <key> <reason>
+  local f="$state/melvbot/ship-gate-$1"
+  [ "$(cat "$f" 2>/dev/null)" = "$2" ] && exit 0
+  mkdir -p "${f%/*}" && echo "$2" >"$f"
+  block "$3"
+}
+
+changes=$(
+  git status --porcelain --untracked-files=no
+  # -s skips the sandbox's empty placeholder files
+  git ls-files --others --exclude-standard | while IFS= read -r p; do [ -f "$p" ] && [ -s "$p" ] && echo "?? $p"; done
+)
+if [ -n "$changes$(git rev-list '@{u}..HEAD' 2>/dev/null)" ]; then
+  key=$({ git rev-parse HEAD; echo "$changes"; git diff HEAD; } | sha256sum)
+  once push "$key" "Changes are not pushed. Verify them, git add the files, then run bare dpush \"Subject\" now (bare dpush if only unpushed); its prompt is the yes/no. If denied, end with a statement."
+fi
+
+tree=$(git rev-parse HEAD:container 2>/dev/null) || exit 0
+[ "$(cut -d' ' -f1 "$state/ddeploy-tree" 2>/dev/null)" = "$tree" ] && exit 0
+[ "$("${CI_GATE:-$here/ci-gate}" "$(git rev-parse HEAD)")" = pass ] || exit 0
+once deploy "$tree" "container/ is pushed, CI is green and it is not deployed: run bare ddeploy now; its prompt is the yes/no. If denied, end with a statement."

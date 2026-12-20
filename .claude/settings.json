@@ -126,7 +126,7 @@
           },
           {
             "type": "command",
-            "command": "bash $HOME/melvbot-storage/host/libexec/ddeploy-gate"
+            "command": "bash $HOME/melvbot-storage/host/libexec/ship-gate"
           }
         ]
       }

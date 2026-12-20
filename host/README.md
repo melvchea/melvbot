@@ -29,7 +29,7 @@ Hooks:
 
 - Enforced by hooks in `.claude/settings.json`: `libexec/agent-gate` (PreToolUse on `Agent`) denies anything but general-purpose + haiku + medium and forces an ask; `libexec/subagent-cap` (SubagentStop) warns when a run used over 99,999 tokens. Test: `libexec/test_agent_hooks.sh`.
 - `libexec/read-gate` (PreToolUse on `Read|Bash`) denies a full-file `Read` over 32 KB (no offset/limit/pages; `allow_large: true` overrides; images and PDFs pass), `cat FILE` over 32 KB with no pipe/redirect, and curl/wget with no `-o`/`-I`/pipe/redirect; the reason names `rg -n`, `sed -n 'A,Bp'`, `jq` or `head`. It also denies `git commit` / `git push` (also with global options, env prefixes or in a subshell) and names `dpush`. Test: `libexec/test_read_gate.sh`.
-- `libexec/ddeploy-gate` (Stop) blocks telling the user to run `ddeploy` unless `dci` is green.
+- `libexec/ship-gate` (Stop) makes Claude run `dpush` when changes are unpushed, and `ddeploy` when CI is green and `container/` is not deployed, so their permission prompts ask yes/no (once per change set). It blocks telling the user to paste either. Test: `libexec/test_ship_gate.sh`.
 - `libexec/opus-nudge` (UserPromptSubmit) shows a reminder to switch to Opus 5.5 medium when the prompt mentions architecture, security design, a root cause or a repeat failure (keyword match, quiet when already on Opus). It never blocks; hooks cannot switch models. Test: `libexec/test_opus_nudge.sh`.
 
 ## Cost rules (full form of CLAUDE.md "Asking and answering")

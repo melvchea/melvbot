@@ -200,14 +200,14 @@ test("sdk update deploys only after the push passes CI, without install scripts"
   assert.equal(status, 0);
   assert.match(calls, /npm install .*--ignore-scripts/);
   assert.match(calls, /commit -q -m Update packages/);
-  assert.match(calls, /push -q origin main[^]*ci-gate abc[^]*ddeploy \n/);
+  assert.match(calls, /push -q origin main[\s\S]*ci-gate abc[\s\S]*ddeploy \n/);
   assert.doesNotMatch(calls, /--no-ci/);
 });
 
 test("sdk update reverts and never deploys when CI fails", async () => {
   const { status, calls } = await runSdkUpdate({ ci: "fail" });
   assert.notEqual(status, 0);
-  assert.match(calls, /revert --no-commit HEAD[^]*push -q origin main/);
+  assert.match(calls, /revert --no-commit HEAD[\s\S]*push -q origin main/);
   assert.doesNotMatch(calls, /^ddeploy/m);
 });
 
