@@ -101,7 +101,7 @@ test("findNearDuplicateSpend flags same date and amount with similar merchant", 
   assert.equal(near[0]?.id, "7");
 });
 
-test("appendNamed does not re-send a POST that Google applied before answering 5xx", async () => {
+test("appendNamed does not re-send a POST that Google applied before answering 5xx", async (t) => {
   const { restore: restoreEnv } = googleHome();
   const rows: string[][] = [["id", "merchant"]];
   // Fake Sheets API: the append lands, then the response is a 503 (the lost-response case).
@@ -112,14 +112,11 @@ test("appendNamed does not re-send a POST that Google applied before answering 5
     }
     return jsonResponse({ values: rows });
   });
-  try {
-    await appendNamed("m", "Transactions", ["id", "merchant"], { id: "7", merchant: "Shopee" });
-    assert.equal(stub.calls.filter((call) => call.init?.method === "POST").length, 1);
-    assert.deepEqual(rows.slice(1), [["7", "Shopee"]]);
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  t.after(stub.restore);
+  t.after(restoreEnv);
+  await appendNamed("m", "Transactions", ["id", "merchant"], { id: "7", merchant: "Shopee" });
+  assert.equal(stub.calls.filter((call) => call.init?.method === "POST").length, 1);
+  assert.deepEqual(rows.slice(1), [["7", "Shopee"]]);
 });
 
 test("sheet write lock refresh keeps a long write from going stale, so a second writer stays busy", async () => {

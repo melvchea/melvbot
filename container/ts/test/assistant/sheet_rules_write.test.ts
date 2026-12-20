@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
 import { parseRulesArgs } from "../../src/sheet/cli.js";
 import { deleteSheetRule, setSheetRule } from "../../src/sheet/rules_write.js";
@@ -8,10 +8,8 @@ import { googleHome } from "../helpers/google_home.js";
 
 type FakeSheet = { values: string[][] };
 
-function installFakeSheetsClient(sheets: Record<string, FakeSheet>): {
-  cleanup: () => void;
-} {
-  const { restore: restoreEnv } = googleHome({ sheetIds: ["owner1-id", "owner2-id", "ev-id"] });
+function installFakeSheetsClient(t: TestContext, sheets: Record<string, FakeSheet>): void {
+  t.after(googleHome({ sheetIds: ["owner1-id", "owner2-id", "ev-id"] }).restore);
   const stub = stubFetch((url, init) => {
     const href = url.href;
     const match = /spreadsheets\/([^/]+)\/values\/([^?:]+)/.exec(href);
@@ -43,12 +41,7 @@ function installFakeSheetsClient(sheets: Record<string, FakeSheet>): {
     sheet.values[rowIndex] = body.values[0];
     return { ok: true, json: async () => ({}) } as Response;
   });
-  return {
-    cleanup: () => {
-      stub.restore();
-      restoreEnv();
-    },
-  };
+  t.after(stub.restore);
 }
 
 function owner1Sheet(target = "625.00"): Record<string, FakeSheet> {
@@ -59,55 +52,22 @@ function owner1Sheet(target = "625.00"): Record<string, FakeSheet> {
   };
 }
 
-test("set updates the existing row in place", async () => {
+test("set updates the existing row in place and appends one for a new key", async (t) => {
   const sheets = owner1Sheet();
-  const { cleanup } = installFakeSheetsClient(sheets);
-  try {
-    const change = await setSheetRule("owner1", "target", "700.00");
-    assert.equal(change.sheet, "owner1");
-    assert.equal(change.key, "target");
-    assert.equal(change.oldValue, "625.00");
-    assert.equal(change.newValue, "700.00");
-    assert.equal(change.receipt?.verified, true);
-    assert.deepEqual(sheets["owner1-id"].values[2], ["target", "700.00"]);
-    assert.equal(sheets["owner1-id"].values.length, 3);
-  } finally {
-    cleanup();
-  }
+  installFakeSheetsClient(t, sheets);
+  const change = await setSheetRule("owner1", "target", "700.00");
+  assert.deepEqual([change.sheet, change.key, change.oldValue, change.newValue, change.receipt?.verified], ["owner1", "target", "625.00", "700.00", true]);
+  assert.deepEqual(sheets["owner1-id"].values.slice(2), [["target", "700.00"]]);
+  await setSheetRule("ev", "notes", "checked monthly");
+  assert.deepEqual(sheets["ev-id"].values.slice(2), [["notes", "checked monthly"]]);
 });
 
-test("set appends a row for a new key", async () => {
-  const sheets = owner1Sheet();
-  const { cleanup } = installFakeSheetsClient(sheets);
-  try {
-    await setSheetRule("ev", "notes", "checked monthly");
-    assert.deepEqual(sheets["ev-id"].values[2], ["notes", "checked monthly"]);
-    assert.equal(sheets["ev-id"].values.length, 3);
-  } finally {
-    cleanup();
-  }
-});
-
-test("a money value of 800 or SGD 800 is refused, and 800.00 is accepted", async () => {
-  const sheets = owner1Sheet();
-  const { cleanup } = installFakeSheetsClient(sheets);
-  try {
-    await assert.rejects(() => setSheetRule("owner1", "target", "800"));
-    await assert.rejects(() => setSheetRule("owner1", "target", "SGD 800"));
-    await assert.doesNotReject(() => setSheetRule("owner1", "target", "800.00"));
-  } finally {
-    cleanup();
-  }
-});
-
-test("deleting a money key is refused", async () => {
-  const sheets = owner1Sheet();
-  const { cleanup } = installFakeSheetsClient(sheets);
-  try {
-    await assert.rejects(() => deleteSheetRule("owner1", "target"), /can be changed but not deleted/);
-  } finally {
-    cleanup();
-  }
+test("a money key needs a 2-decimal value and cannot be deleted", async (t) => {
+  installFakeSheetsClient(t, owner1Sheet());
+  await assert.rejects(setSheetRule("owner1", "target", "800"));
+  await assert.rejects(setSheetRule("owner1", "target", "SGD 800"));
+  await assert.doesNotReject(setSheetRule("owner1", "target", "800.00"));
+  await assert.rejects(deleteSheetRule("owner1", "target"), /can be changed but not deleted/);
 });
 
 test("rules args accept an owner or card display name, as the model passes them", () => {

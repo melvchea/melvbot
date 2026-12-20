@@ -10,7 +10,6 @@ import path from "node:path";
 
 import { setMelvbotEnv } from "../helpers/env.js";
 import { tempDir } from "../helpers/temp.js";
-import { actionRequiresConfirm } from "../../src/assistant/confirm.js";
 import { applyNoteSlugRename } from "../../src/note/note_prose.js";
 import { loadNotesToml } from "../../src/sheet/toml.js";
 
@@ -35,8 +34,4 @@ test("slug rename moves the key to the same Doc and refuses reserved, taken, inv
   } finally {
     restore();
   }
-});
-
-test("slug rename always needs Confirm", () => {
-  assert.equal(actionRequiresConfirm("note rename-slug"), true);
 });

@@ -84,25 +84,18 @@ test("an empty Claude reply (only stripped <thinking>) sends the fallback notice
   });
 });
 
-test("runTurn rethrows and logs an error status when the Claude turn throws", async () => {
+test("runTurn rethrows and logs an error status when the Claude turn throws", async (t) => {
   await withTempDb("assistant-turn-", async (dbPath) => {
     const { run } = fakeClaudeTurn({ throws: new Error("claude agent run failed") });
-    const logs: string[] = [];
-    const prevLog = console.log;
-    console.log = (line: string) => logs.push(line);
-    try {
-      await assert.rejects(
-        () =>
-          runTurn(
-            { chatKey: "chat-5", prompt: "hi", signal: new AbortController().signal, source: "telegram" },
-            { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
-          ),
-        /claude agent run failed/,
-      );
-    } finally {
-      console.log = prevLog;
-    }
-    const parsed = JSON.parse(logs[0].slice("assistant_turn ".length)) as Record<string, unknown>;
+    const logs = t.mock.method(console, "log", () => {}).mock;
+    await assert.rejects(
+      runTurn(
+        { chatKey: "chat-5", prompt: "hi", signal: new AbortController().signal, source: "telegram" },
+        { claudeTurn: run, assistantToml: TOML, systemPrompt: "test system", dbPath },
+      ),
+      /claude agent run failed/,
+    );
+    const parsed = JSON.parse(String(logs.calls[0].arguments[0]).slice("assistant_turn ".length)) as Record<string, unknown>;
     assert.equal(parsed.status, "error");
   });
 });

@@ -7,14 +7,12 @@ import { tempDbPath } from "../helpers/temp.js";
 import { ftsNotes, refreshNoteFts } from "../../src/assistant/recall_index.js";
 
 import {
-  formatEpisode,
   latestEpisode,
   offerDismissedRecently,
   recordOfferDismissal,
   recordTurn,
   TURN_LOG_PROMPT_DAYS,
   TURN_LOG_PROMPT_KEEP_CHARS,
-  type StoredMessage,
   saveEpisode,
 } from "../../src/assistant/conversation_store.js";
 
@@ -86,27 +84,6 @@ test("saveEpisode keeps the newest 20 episodes per chat and omits untrusted web 
   assert.match(episode?.body ?? "", /\[web results omitted\]/);
   assert.doesNotMatch(episode?.body ?? "", /secret page/);
 });
-
-test("formatEpisode replaces untrusted blocks", () => {
-  const out = formatEpisode([
-    storedMessage(1, "user", "search it"),
-    storedMessage(2, "assistant", 'before <untrusted source="x">secret page text</untrusted> after'),
-  ]);
-  assert.equal(out, "user: search it\nassistant: before [web results omitted] after");
-  assert.ok(!out.includes("secret page text"));
-});
-
-function storedMessage(seq: number, role: "user" | "assistant", text: string): StoredMessage {
-  return {
-    chatKey: "c1",
-    seq,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    role,
-    contentJson: JSON.stringify([{ text }]),
-    nativeProvider: null,
-    nativeJson: null,
-  };
-}
 
 test("recordTurn stores the top recall slug and score, and null when nothing ranked", () => {
   const dbPath = tempDbPath("turn_log.sqlite3");

@@ -16,27 +16,30 @@ import { EMPTY_INLINE_KEYBOARD } from "../src/telegram/progress_edits.js";
 
 const CONFIRM_YES_PREFIX = "cfy:";
 
+/** Records every send, edit and callback answer, each as [kind, ...args]. */
+function recordingApi() {
+  const calls: unknown[][] = [];
+  const record = (kind: string) => async (...args: unknown[]) => void calls.push([kind, ...args]);
+  const api = { sendMessage: record("send"), editMessageText: record("edit"), answerCallback: record("answer") } as unknown as TelegramApi;
+  return { api, calls };
+}
+
 test("a message from another chat is dropped; the home chat's is handled", async (t) => {
   t.after(setMelvbotEnv({ MELVBOT__TRANSPORTS__TELEGRAM__CHAT_ID: undefined, TELEGRAM_CHAT_ID: "42" }));
   clearAllConfirmations();
-  const sent: unknown[][] = [];
-  const api = { sendMessage: async (...args: unknown[]) => void sent.push(args) } as unknown as TelegramApi;
+  const { api, calls } = recordingApi();
   for (const chat of [43, 42]) {
     createConfirmation(`telegram:${chat}`, "cron delete", {}, "Delete job?");
     await handleUpdate(api, { update_id: chat, message: { message_id: 5, chat: { id: chat }, from: { id: 7 }, text: "yes" } });
   }
-  assert.deepEqual(sent, [[42, "Confirmed."]]);
+  assert.deepEqual(calls, [["send", 42, "Confirmed."]]);
   assert.ok(latestPendingConfirmationCode("telegram:43"));
 });
 
 test("a Confirm tap from a chat that does not own the action runs nothing", async () => {
   clearAllConfirmations();
   const { code } = createConfirmation("telegram:42", "cron delete", {}, "Delete job?");
-  const calls: unknown[][] = [];
-  const api = {
-    editMessageText: async (...args: unknown[]) => void calls.push(["edit", ...args]),
-    answerCallback: async (...args: unknown[]) => void calls.push(["answer", ...args]),
-  } as unknown as TelegramApi;
+  const { api, calls } = recordingApi();
   await handleCallback(api, { id: "cb1", from: { id: 7 }, data: `${CONFIRM_YES_PREFIX}${code}`, message: { message_id: 9, chat: { id: 43 } } });
   assert.deepEqual(calls, [["answer", "cb1", "expired"]]);
 });
@@ -44,11 +47,7 @@ test("a Confirm tap from a chat that does not own the action runs nothing", asyn
 test("confirm tap strips the keyboard first, then a repeat tap leaves the result", async () => {
   clearAllConfirmations();
   const { code } = createConfirmation("telegram:42", "cron delete", {}, "Delete job?");
-  const calls: unknown[][] = [];
-  const api = {
-    editMessageText: async (...args: unknown[]) => void calls.push(["edit", ...args]),
-    answerCallback: async (...args: unknown[]) => void calls.push(["answer", ...args]),
-  } as unknown as TelegramApi;
+  const { api, calls } = recordingApi();
   const tap = { id: "cb2", from: { id: 7 }, data: `${CONFIRM_YES_PREFIX}${code}`, message: { message_id: 9, chat: { id: 42 } } };
   await handleCallback(api, tap);
   await handleCallback(api, tap);
@@ -99,9 +98,8 @@ test("a bare yes confirms the chat's pending action without a Claude call; extra
   }
   clearAllConfirmations();
   createConfirmation("telegram:42", "cron delete", { note: "no args: resolves to Confirmed." }, "Delete job?");
-  const sent: unknown[][] = [];
-  const api = { sendMessage: async (...args: unknown[]) => void sent.push(args) } as unknown as TelegramApi;
+  const { api, calls } = recordingApi();
   await handleIncoming(api, { message_id: 5, chat: { id: 42 }, from: { id: 7 }, text: "Yes." });
-  assert.deepEqual(sent, [[42, "Confirmed."]]);
+  assert.deepEqual(calls, [["send", 42, "Confirmed."]]);
   assert.equal(latestPendingConfirmationCode("telegram:42"), null);
 });

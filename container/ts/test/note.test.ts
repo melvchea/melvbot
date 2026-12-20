@@ -52,21 +52,18 @@ test("a tag-only describe keeps the current use_when instead of overwriting it",
   assert.throws(() => resolveDescribeUseWhen(undefined, [], "old"), /use_when must not be empty/);
 });
 
-test("note delete trashes the Doc via PATCH trashed, never a permanent Drive DELETE", async () => {
+test("note delete trashes the Doc via PATCH trashed, never a permanent Drive DELETE", async (t) => {
   const dir = tempDir("note-trash-");
   writeFileSync(path.join(dir, "google_token.json"), JSON.stringify({ token: "t" }));
   const restoreEnv = setMelvbotEnv({ MELVBOT_GOOGLE_HOME: dir });
   const stub = stubFetch(() => jsonResponse({}));
-  try {
-    await trashDriveFile("doc1");
-    assert.deepEqual(
-      stub.calls.map((call) => [call.init?.method, call.url.pathname, call.init?.body]),
-      [["PATCH", "/drive/v3/files/doc1", JSON.stringify({ trashed: true })]],
-    );
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  t.after(stub.restore);
+  t.after(restoreEnv);
+  await trashDriveFile("doc1");
+  assert.deepEqual(
+    stub.calls.map((call) => [call.init?.method, call.url.pathname, call.init?.body]),
+    [["PATCH", "/drive/v3/files/doc1", JSON.stringify({ trashed: true })]],
+  );
 });
 
 test("one missing note Doc is skipped instead of failing the whole note index", async (t) => {
@@ -77,13 +74,10 @@ test("one missing note Doc is skipped instead of failing the whole note index", 
     url.pathname.endsWith("/gone") ? jsonResponse({ error: { message: "File not found: gone." } }, 404) : jsonResponse({ name: "Kept" }),
   );
   t.mock.method(console, "warn", () => {});
-  try {
-    const indexes = await listNoteIndexes({ lost: "gone", kept: "doc1" }, null);
-    assert.deepEqual(indexes.map((note) => note.slug), ["kept"]);
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  t.after(stub.restore);
+  t.after(restoreEnv);
+  const indexes = await listNoteIndexes({ lost: "gone", kept: "doc1" }, null);
+  assert.deepEqual(indexes.map((note) => note.slug), ["kept"]);
 });
 
 test("pruneBodyBefore drops dated items older than the cutoff and keeps undated text, headings and newer items", () => {

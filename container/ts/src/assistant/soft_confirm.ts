@@ -17,7 +17,7 @@ function parseEvAdd(argv: string[]): {
   site?: string;
   cost?: string;
 } | null {
-  const parsed = parseEvAddArgs(argv.slice(2));
+  const parsed = parseEvAddArgs(argv.slice(3));
   if (!parsed.ok) {
     return null;
   }
@@ -40,7 +40,7 @@ function parseEvAdd(argv: string[]): {
 export type SoftConfirmPreview = { needsConfirm: boolean; summary: string };
 
 export async function previewSpendAdd(argv: string[]): Promise<SoftConfirmPreview | null> {
-  const parsedArgs = parseSpendAddBatch(argv.slice(2));
+  const parsedArgs = parseSpendAddBatch(argv.slice(3));
   if (!parsedArgs.ok) {
     return null;
   }

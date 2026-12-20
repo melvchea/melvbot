@@ -10,7 +10,6 @@ __pycache__
 .ruff_cache
 research
 _site
-changelog.md
 deploy
 scripts
 zensical.toml

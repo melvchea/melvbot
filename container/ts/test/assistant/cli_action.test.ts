@@ -26,6 +26,7 @@ test("google and sheet writes use the full verb for confirm and the injection gu
 test("every delete, void and rule change needs Confirm, from the argv the model sends", () => {
   for (const argv of [
     ["note", "delete", "trip"],
+    ["note", "rename-slug", "trip", "kyoto"],
     ["sheet", "spend", "void", "1"],
     ["sheet", "ev", "void", "1"],
     ["sheet", "rules", "set", "owner1", "target", "1.00"],

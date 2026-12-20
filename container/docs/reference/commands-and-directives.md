@@ -21,15 +21,16 @@ An unknown comma word replies `not a command`; the old `,usage`, `,imagegen`/`,i
 
 Whole-message phrasings (trailing `.!?` is fine):
 
-- **Weather:** `weather`, `singapore weather`, `afternoon weather`, `what's the weather`; to set the location, type `weather in <place>` or `set weather <place>`, reply to a weather message with a place name, or share a Telegram location or live location (NEA in Singapore, Open-Meteo elsewhere, place name in the title); a typed place is confirmed with its region and country, and an unknown name after `set weather` gets "Place not found"
-- **Calendar:** `calendar`, `what's on today|tomorrow|this week`, `schedule tomorrow`
-- **Tasks:** `tasks`, `my to-do list`
-- **Reminders:** `reminders`, `what reminders do I have` (Recurring jobs, Upcoming 7 days incl. family calendar, Tasks)
-- **Notes:** list
-- **Sheets:** list; `spend` and `EV` summaries
-- **Media:** OCR of the last photo
+- **Weather:** `weather`, `singapore weather`, `afternoon weather`, `what's the weather`. `weather in <place>` or `set weather <place>` saves the location, as does replying to a weather message with a place name or sharing a Telegram location (NEA in Singapore, Open-Meteo elsewhere). An unknown name after `set weather` gets "Place not found"; after `weather in` it goes to Claude.
+- **Notes and Sheets:** `list notes`, `list sheets`
+- **Spend and EV:** `show spend`, `show ev charges`, and spend or charge entries such as `store <card> <merchant> $amt`
+- **Media:** `ocr this` on the last photo
+- **Note loading:** `load note <slug>` / `unload`
+- **Confirm:** a bare `yes` runs the pending confirmation
 
-Anything else (longer requests, writes, questions) goes to Claude.
+Everything else goes to Claude, including calendar, tasks, reminders, video, undo and Note or Sheet edits.
+
+Prefixes on a Claude turn: `web:` searches first (`web` alone, or as a reply, re-checks the earlier question); `think:` answers more carefully.
 
 Voice, photos and text files are covered in [Use melvbot](../how-to/usage.md).
 

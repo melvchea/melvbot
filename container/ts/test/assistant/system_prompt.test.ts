@@ -1,126 +1,24 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 
-import { setMelvbotEnv } from "../helpers/env.js";
-import { stubFetch } from "../helpers/fetch.js";
-import { tempDir } from "../helpers/temp.js";
+import { buildSystemPrompt, clearHouseRulesCache, invalidateNoteCachesForWrite } from "../../src/assistant/system_prompt.js";
+import { fakeNotes } from "../helpers/fake_notes.js";
 import { writePrompt } from "../helpers/prompts.js";
+import { tempDir } from "../helpers/temp.js";
 
-import {
-  buildSystemPrompt,
-  clearAboutMeCache,
-  clearHouseRulesCache,
-  clearNotesIndexCache,
-  invalidateNoteCachesForWrite,
-} from "../../src/assistant/system_prompt.js";
+test("invalidateNoteCachesForWrite makes a house-rules write visible on the very next buildSystemPrompt call", async (t) => {
+  const note = { slug: "house-rules", docId: "doc-house", title: "House rules", body: "- OLD RULE", updatedAt: "2026-09-20" };
+  fakeNotes(t, [note]);
+  t.after(clearHouseRulesCache);
+  const prompts = tempDir("assistant-prompts-");
+  writePrompt(prompts, "learn-sheets-notes", "Recall policy", true, "Always body");
+  assert.match((await buildSystemPrompt(prompts)).text, /OLD RULE/);
 
-type NoteFixture = {
-  slug: string;
-  docId: string;
-  title: string;
-  tags: string[];
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-  useWhen?: string;
-};
-
-function noteDocText(note: NoteFixture): string {
-  const useWhenLine = note.useWhen ? `\nuse_when: ${note.useWhen}` : "";
-  return `title: ${note.title}\ntags: ${JSON.stringify(note.tags)}\ncreated_at: ${note.createdAt}\nupdated_at: ${note.updatedAt}${useWhenLine}\n\n${note.body}`;
-}
-
-function installFixtures(notes: NoteFixture[]): {
-  dir: string;
-  cleanup: () => void;
-} {
-  const dir = tempDir("assistant-sysprompt-");
-  const notesTable = notes.map((note) => `"${note.slug}" = "${note.docId}"`).join("\n");
-  writeFileSync(path.join(dir, "melvbot.toml"), `[notes]\n${notesTable}\n`);
-  writeFileSync(path.join(dir, "google_token.json"), JSON.stringify({ token: "t" }));
-  const docById = new Map(notes.map((note) => [note.docId, note]));
-  const stub = stubFetch((url) => {
-    const href = url.href;
-    if (href.includes("/batch/drive")) {
-      throw new Error("Drive batch endpoint must not be used; list notes with per-file reads");
-    }
-    const docIdMatch = /files\/([^?]+)\?/.exec(href) ?? /documents\/([^?:]+)/.exec(href);
-    const docId = docIdMatch?.[1];
-    const note = docId ? docById.get(docId) : undefined;
-    if (!note) {
-      throw new Error(`unexpected fetch: ${href}`);
-    }
-    if (href.includes("drive/v3/files/")) {
-      return new Response(
-        JSON.stringify({
-          id: note.docId,
-          name: note.title,
-          trashed: false,
-          createdTime: note.createdAt,
-          modifiedTime: note.updatedAt,
-          appProperties: {
-            tags: JSON.stringify(note.tags),
-            created_at: note.createdAt,
-            use_when: note.useWhen ?? "",
-          },
-        }),
-      );
-    }
-    if (href.includes("docs.googleapis.com/v1/documents/")) {
-      return new Response(
-        JSON.stringify({
-          documentId: note.docId,
-          body: { content: [{ endIndex: 5, paragraph: { elements: [{ textRun: { content: noteDocText(note) } }] } }] },
-        }),
-      );
-    }
-    throw new Error(`unexpected fetch: ${href}`);
-  });
-  const restoreEnv = setMelvbotEnv({ MELVBOT_TOML: path.join(dir, "melvbot.toml"), MELVBOT_GOOGLE_HOME: dir });
-  return {
-    dir,
-    cleanup: () => {
-      stub.restore();
-      restoreEnv();
-      clearAboutMeCache();
-      clearHouseRulesCache();
-      clearNotesIndexCache();
-    },
-  };
-}
-
-test("invalidateNoteCachesForWrite makes a house-rules write visible on the very next buildSystemPrompt call", async () => {
-  const houseRulesNote: NoteFixture = {
-    slug: "house-rules",
-    docId: "doc-house",
-    title: "House rules",
-    tags: [],
-    body: "- OLD RULE",
-    createdAt: "2026-09-01T00:00:00.000Z",
-    updatedAt: "2026-09-20T00:00:00.000Z",
-  };
-  const { cleanup } = installFixtures([houseRulesNote]);
-  const promptsDir = tempDir("assistant-prompts-");
-  try {
-    writePrompt(promptsDir, "learn-sheets-notes", "Recall policy", true, "Always body");
-
-    const before = await buildSystemPrompt(promptsDir);
-    assert.match(before.text, /OLD RULE/);
-
-    // Simulate the Confirmed write (the Note body changes) followed by the
-    // cache invalidation our write paths call right after `note add`.
-    houseRulesNote.body = "- NEW RULE";
-    houseRulesNote.updatedAt = "2026-09-21T00:00:00.000Z";
-    invalidateNoteCachesForWrite(["note", "add", "house-rules"]);
-
-    // Without invalidation this would still read OLD RULE for up to
-    // HOUSE_RULES_CACHE_MS (5 minutes).
-    const after = await buildSystemPrompt(promptsDir);
-    assert.match(after.text, /NEW RULE/);
-    assert.doesNotMatch(after.text, /OLD RULE/);
-  } finally {
-    cleanup();
-  }
+  // The Confirmed write changes the Note, then the write path invalidates; without that the old body stays cached.
+  note.body = "- NEW RULE";
+  note.updatedAt = "2026-09-21";
+  invalidateNoteCachesForWrite(["note", "add", "house-rules"]);
+  const after = (await buildSystemPrompt(prompts)).text;
+  assert.match(after, /NEW RULE/);
+  assert.doesNotMatch(after, /OLD RULE/);
 });

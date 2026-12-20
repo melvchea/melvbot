@@ -60,18 +60,12 @@ test("pinnedLookup refuses a private address at connect time and passes public o
 });
 
 test("CLI and rule-file allowlists reject anything outside them", () => {
-  assert.equal(isAllowedCliCall(["sheet", "rules"]), true);
-  assert.equal(isAllowedCliCall(["note", "get"]), true);
-  assert.equal(isAllowedCliCall(["note", "append-history"]), true);
-  assert.equal(isAllowedCliCall(["note", "rename"]), true);
-  assert.equal(isAllowedCliCall(["sheet", "rename"]), true);
-  assert.equal(isAllowedCliCall(["cron", "delete"]), true);
-  assert.equal(isAllowedCliCall(["google", "tasks"]), true);
-  assert.equal(isAllowedCliCall(["outlook", "inbox"]), true);
-  assert.equal(isAllowedCliCall(["config", "set"]), false);
-  assert.equal(isAllowedCliCall(["docker"]), false);
-  assert.equal(isAllowedCliCall(["sheet"]), false);
-  assert.equal(isAllowedCliCall(["note", "raw-sql"]), false);
+  for (const allowed of ["sheet rules", "sheet rename", "note get", "note append-history", "note rename", "cron delete", "google tasks", "outlook inbox"]) {
+    assert.equal(isAllowedCliCall(allowed.split(" ")), true, allowed);
+  }
+  for (const refused of ["config set", "docker", "sheet", "note raw-sql"]) {
+    assert.equal(isAllowedCliCall(refused.split(" ")), false, refused);
+  }
   const dir = tempDir("assistant-tools-prompts-");
   writePrompt(dir, "weather", "Weather rules", false, "Body");
   const catalog = loadPromptCatalog(dir);
@@ -83,7 +77,6 @@ test("CLI and rule-file allowlists reject anything outside them", () => {
 
 test("fetch guards: bad schemes, private addresses, blocked hosts", async (t) => {
   await t.test("webFetch rejects file:// URLs, loopback/cloud-metadata addresses, and a redirect to a private address", async () => {
-  clearWebCaches();
     await assert.rejects(() => webFetch("file:///etc/passwd"), /unsupported URL scheme/);
     await assert.rejects(() => webFetch("http://127.0.0.1/"), /private address/);
     await assert.rejects(() => webFetch("http://169.254.169.254/latest/meta-data/"), /private address/);

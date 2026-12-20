@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+    <channel>
+        <title><![CDATA[Feed Name]]></title>
+        <link>https://news.example/world</link>
+        <image>
+            <title>Feed Name</title>
+            <link>https://news.example/world</link>
+        </image>
+        <lastBuildDate>Sun, 20 Dec 2026 07:57:22 GMT</lastBuildDate>
+        <atom:link href="https://news.example/rss.xml" rel="self" type="application/rss+xml"/>
+        <item>
+            <title><![CDATA[Harbour reopens after storm ]]></title>
+            <description><![CDATA[Summary text.]]></description>
+            <link>https://news.example/articles/a1?at_medium=RSS&amp;at_campaign=rss</link>
+            <pubDate>Sun, 20 Dec 2026 05:48:41 GMT</pubDate>
+            <guid isPermaLink="false">https://news.example/articles/a1#0</guid>
+            <media:thumbnail width="240" height="135" url="https://img.example/a.jpg"/>
+        </item>
+    <item>
+        <guid isPermaLink="true">https://tech.example/a/2</guid>
+        <link>https://tech.example/security/2</link>
+        <pubDate>Sat, 19 Dec 2026 10:39:00 +0000</pubDate>
+        <title>Vendor&#8217;s patch &amp; a &quot;fix&quot;</title>
+        <content:encoded><![CDATA[ <p>Body with <a href="https://other.example/x">a link</a>.</p> ]]></content:encoded>
+    </item>
+        <item>
+            <title><![CDATA[No date so skipped]]></title>
+            <description><![CDATA[Summary text.]]></description>
+            <link>https://news.example/articles/a3</link>
+            <pubDate></pubDate>
+        </item>
+    </channel>
+</rss>

@@ -10,24 +10,21 @@ import { setMelvbotEnv } from "./helpers/env.js";
 import { jsonResponse, stubFetch } from "./helpers/fetch.js";
 import { tempDir } from "./helpers/temp.js";
 
-test("a timed-out Google request carries a timeout signal, is retried, then fails", async () => {
+test("a timed-out Google request carries a timeout signal, is retried, then fails", async (t) => {
   const dir = tempDir("google-retry-");
   writeFileSync(path.join(dir, "google_token.json"), JSON.stringify({ token: "t" }));
   const restore = setMelvbotEnv({ MELVBOT_GOOGLE_HOME: dir });
   const stub = stubFetch(() => {
     throw new DOMException("The operation timed out.", "TimeoutError");
   });
-  try {
-    await assert.rejects(() => driveFile("doc-1", "id"), /Google timed out.*Re-read the note \(note get\) and retry with --expect-rev/);
-    assert.equal(stub.calls.length, GOOGLE_RETRY_LIMIT);
-    assert.ok(stub.calls.every((call) => call.init?.signal instanceof AbortSignal));
-  } finally {
-    stub.restore();
-    restore();
-  }
+  t.after(stub.restore);
+  t.after(restore);
+  await assert.rejects(() => driveFile("doc-1", "id"), /Google timed out.*Re-read the note \(note get\) and retry with --expect-rev/);
+  assert.equal(stub.calls.length, GOOGLE_RETRY_LIMIT);
+  assert.ok(stub.calls.every((call) => call.init?.signal instanceof AbortSignal));
 });
 
-test("a failed Google token refresh sends one Telegram alert per 6h window", async () => {
+test("a failed Google token refresh sends one Telegram alert per 6h window", async (t) => {
   const dir = tempDir("google-token-alert-");
   writeFileSync(
     path.join(dir, "google_token.json"),
@@ -46,14 +43,11 @@ test("a failed Google token refresh sends one Telegram alert per 6h window", asy
     }
     return jsonResponse({ ok: true, result: { message_id: 1 } });
   });
-  try {
-    await assert.rejects(googleAccessToken(), /Google token refresh failed/);
-    await assert.rejects(googleAccessToken(), /Google token refresh failed/);
-    const alerts = stub.calls.filter((call) => call.url.hostname === "api.telegram.org");
-    assert.equal(alerts.length, 1);
-    assert.match(String(alerts[0].init?.body), /Google sign-in expired/);
-  } finally {
-    stub.restore();
-    restoreEnv();
-  }
+  t.after(stub.restore);
+  t.after(restoreEnv);
+  await assert.rejects(googleAccessToken(), /Google token refresh failed/);
+  await assert.rejects(googleAccessToken(), /Google token refresh failed/);
+  const alerts = stub.calls.filter((call) => call.url.hostname === "api.telegram.org");
+  assert.equal(alerts.length, 1);
+  assert.match(String(alerts[0].init?.body), /Google sign-in expired/);
 });

@@ -1,6 +1,6 @@
 # melvbot
 
-Telegram bridge for a Claude agent (Claude Agent SDK, Haiku 5.5, subscription login). Live product code is TypeScript in `ts/src`. The container runs `node` (`melvbot-ts:latest`); there is no Python daemon.
+Telegram bridge for a Claude agent (Claude Agent SDK, Haiku 5.5, subscription login). Live product code is TypeScript in `ts/src`. The container runs `node` (`melvbot-ts:latest`).
 
 ## Runtime
 

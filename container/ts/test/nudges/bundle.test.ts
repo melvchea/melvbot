@@ -6,22 +6,21 @@ import { tempDbPath } from "../helpers/temp.js";
 
 const toml = parseNudgesSection("");
 const daytimeNow = new Date("2026-09-15T04:00:00Z"); // 12:00 SGT, not quiet
+const card = {
+  owner: "owner1" as const,
+  card: "card1" as const,
+  total: 400,
+  target: 625,
+  limit: null,
+  cycleStart: "2026-09-01",
+  cycleEnd: "2026-09-18",
+  lastSpendOn: "2026-09-14",
+};
 
 test("a bundle run in quiet hours holds every nudge for the next bundle", () => {
   const dbPath = tempDbPath();
   const block = buildHeadsUpBlock({
-    cards: [
-      {
-        owner: "owner1",
-        card: "card1",
-        total: 400,
-        target: 625,
-        limit: null,
-        cycleStart: "2026-09-01",
-        cycleEnd: "2026-09-18",
-        lastSpendOn: "2026-09-14",
-      },
-    ],
+    cards: [card],
     ev: null,
     toml,
     now: new Date("2026-09-15T14:00:00Z"), // 22:00 SGT, quiet
@@ -50,18 +49,7 @@ test("the monthly review lists each card's last-cycle total against its Target",
 test("headroom, Nagoya, task-deadline and match-day lines fire once each and not again", () => {
   const dbPath = tempDbPath();
   const input = {
-    cards: [
-      {
-        owner: "owner1" as const,
-        card: "card1" as const,
-        total: 400,
-        target: 625,
-        limit: null,
-        cycleStart: "2026-09-01",
-        cycleEnd: "2026-09-18",
-        lastSpendOn: "2026-09-14",
-      },
-    ],
+    cards: [card],
     ev: null,
     nagoyaStart: "2026-09-22",
     tasks: [

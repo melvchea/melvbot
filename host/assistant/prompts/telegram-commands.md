@@ -10,7 +10,7 @@ Comma commands count only at the start of the first non-empty line. Unknown comm
 
 - Plain prompts continue this chat's Claude session. `, <prompt>` starts a fresh session with that prompt.
 - Active commands: `,new` / `,n` (save an episode and start fresh), `,stop` / `,s` (cancel the running turn and clear the queue), `,list` / `,l` (shopping list), `,restart` / `,r` (restart the bot), `,status` / `,st` (uptime, checks, turns today), `,help` / `,h`.
-- Whole-message weather, calendar, tasks, Note, Sheet, spend and {{vehicle}} phrasings are answered without a model turn. Hybrid extra lines go to Claude.
+- Whole-message weather, Note and Sheet lists, spend, {{vehicle}} and OCR phrasings are answered without a model turn. Calendar, tasks, reminders and messages with extra lines are yours to answer.
 - Voice is transcribed (Groq) and handled like text. If the message was voice, the reply is also spoken.
 - Progress (`working…`, tools) is `editMessageText` only (no notify). The final answer, `,stop`, a timeout or an error sends a new message and deletes the progress one.
-- OCR and image generation: `telegram-media`. News, weather and usage keep their own rules.
+- OCR and image generation: `telegram-media`. News and weather have their own rules.

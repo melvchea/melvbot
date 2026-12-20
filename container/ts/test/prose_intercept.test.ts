@@ -5,6 +5,7 @@ import test from "node:test";
 
 import { tempDir } from "./helpers/temp.js";
 import { mockApi, type Sent } from "./helpers/telegram_api.js";
+import { INSTANT_PHRASES } from "../src/telegram/commands.js";
 import { dispatchProseIntercept, wouldDispatchProseIntercept } from "../src/telegram/prose_intercept.js";
 
 function seedToml(root: string): string {
@@ -29,6 +30,14 @@ test("polite filler and word order do not defeat an intercept; explain-style que
   for (const text of ["can you explain the weather in Tokyo?", "please", "hey there", "thanks"]) {
     assert.equal(await wouldDispatchProseIntercept(text), false, text);
   }
+});
+
+test(",help lists only phrases that are answered without a model", async () => {
+  const listed = ["weather", "weather in Tokyo", "ocr this", "list notes", "list sheets", "show spend", "show ev charges"];
+  for (const text of listed) {
+    assert.equal(await wouldDispatchProseIntercept(text), true, text);
+  }
+  assert.doesNotMatch(INSTANT_PHRASES.join(" "), /calendar|tasks|reminders|video|undo|rename|delete|combine|link/);
 });
 
 test("an intercepted exchange is handed to the next Claude turn once, so follow-ups keep context", async () => {

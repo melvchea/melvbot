@@ -72,38 +72,32 @@ test("runFallbackTurn throws when every provider fails or has no key", async () 
   );
 });
 
-test("a chat turn degrades to the fallback with a notice when Claude is unavailable", async () => {
+test("a chat turn degrades to the fallback with a notice when Claude is unavailable", async (t) => {
   await withTempDb("assistant-fallback-", async (dbPath) => {
     const seen: FallbackTurnOptions[] = [];
-    const logs: string[] = [];
-    const prevLog = console.log;
-    console.log = (line: string) => logs.push(line);
-    try {
-      const result = await runTurn(
-        { chatKey: "chat-1", prompt: "what is on my todo note?", signal: new AbortController().signal, source: "telegram" },
-        {
-          assistantToml: TOML,
-          systemPrompt: "test system",
-          dbPath,
-          claudeTurn: async () => {
-            throw new ClaudeUnavailableError("claude unavailable: rate_limit", "rate_limit");
-          },
-          fallbackTurn: async (options) => {
-            seen.push(options);
-            return { text: "Buy milk.", provider: "groq" };
-          },
+    const logs = t.mock.method(console, "log", () => {}).mock;
+    const result = await runTurn(
+      { chatKey: "chat-1", prompt: "what is on my todo note?", signal: new AbortController().signal, source: "telegram" },
+      {
+        assistantToml: TOML,
+        systemPrompt: "test system",
+        dbPath,
+        claudeTurn: async () => {
+          throw new ClaudeUnavailableError("claude unavailable: rate_limit", "rate_limit");
         },
-      );
-      assert.equal(result.status, "fallback");
-      assert.ok(result.text.startsWith(FALLBACK_NOTICE));
-      assert.ok(result.text.endsWith("Buy milk."));
-      assert.deepEqual(result.toolNames, ["fallback:groq"]);
-    } finally {
-      console.log = prevLog;
-    }
+        fallbackTurn: async (options) => {
+          seen.push(options);
+          return { text: "Buy milk.", provider: "groq" };
+        },
+      },
+    );
+    assert.equal(result.status, "fallback");
+    assert.ok(result.text.startsWith(FALLBACK_NOTICE));
+    assert.ok(result.text.endsWith("Buy milk."));
+    assert.deepEqual(result.toolNames, ["fallback:groq"]);
     assert.equal(seen.length, 1);
     assert.equal(allMessages("chat-1", dbPath).at(-1)?.role, "assistant");
-    assert.ok(logs.some((line) => line.startsWith("assistant_turn.fallback")));
+    assert.ok(logs.calls.some((call) => String(call.arguments[0]).startsWith("assistant_turn.fallback")));
   });
 });
 

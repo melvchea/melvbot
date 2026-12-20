@@ -3,7 +3,7 @@
 Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `melvbot` Docker container.
 
 ## Stack
-- Agent: Claude Agent SDK, Claude subscription login only (no API key; shares the Pro quota with the host CLI). Haiku 5.5 at effort low by default (it ignores `thinking: disabled`: probed 2026-11-19, anthropics/claude-code#104985); `think:` or complex-prose turns run Sonnet 5.5 at effort medium.
+- Agent: Claude Agent SDK, Claude subscription login only (no API key; shares the Pro quota with the host CLI). Haiku 5.5 at effort low by default (it ignores `thinking: disabled`, anthropics/claude-code#104985); `think:` or complex-prose turns run Sonnet 5.5 at effort medium.
 - Routing: non-LLM `,commands` and prose intercepts (`src/telegram/prose_intercept.ts`), then Claude. Images (vision, OCR): Haiku 5.5 image block; video: MiniMax-M3; voice and audio: Groq Whisper.
 - Intercept rules (add, measure, fix, remove): `container/docs/explanation/architecture.md`. Every Claude turn is logged with its prompt in `turn_log` (`melvbot turns`; host `dturns` for the weekly review).
 - Runtime rule files: `host/assistant/prompts/`; host helpers and hooks: `host/README.md`.
@@ -31,7 +31,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - After every push run `dci` and show every open alert and CI run (CodeQL, Dependabot, secret scanning). Fix each failure or alert (one yes/no ask per severity or issue first), push, and repeat until CI is green with 0 alerts. CI fails while any alert is open. Then run bare `ddeploy` as its own Bash call (excluded from the sandbox): its permission prompt is the only deploy approval, no separate question.
 
 ## Model routing
-- Main session: Sonnet 5.5 medium; no named sub-agent, never `fork`. Non-LLM first (`rg`, `sed -n`, `jq`); edits of 50 lines or fewer inline.
+- Main session: Sonnet 5.5 low; no named sub-agent, never `fork`. Non-LLM first (`rg`, `sed -n`, `jq`); edits of 50 lines or fewer inline.
 - Delegate to an ad-hoc Haiku 5.5 medium agent (`Agent` general-purpose, `model: haiku`, `effort: medium`) only when it lowers cost per completed outcome: a spec far cheaper than the diff (mechanical, repeated patterns) or heavy reading that would bloat the main context (multi-page web research). Post the spec and get a yes first.
 - Keep each Haiku run (bot turn or agent) under 99,999 tokens (price is 5x above): one task per agent (one file or concern, about 40K tokens); reuse it via SendMessage only while under budget.
 - Helper scripts (`dverify`, `dbuild`, `dturns`, …) use no model; see `host/README.md`.

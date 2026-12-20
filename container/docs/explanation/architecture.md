@@ -5,7 +5,7 @@ Product code is TypeScript under `ts/src`. The container runs `node /opt/melvbot
 ```mermaid
 flowchart TB
     tg[Telegram Bot API] <--> poller[daemon.ts: poll, commands, progress]
-    poller --> prose{{"prose handlers (weather, calendar, tasks, notes, sheets)"}}
+    poller --> prose{{"prose intercepts (weather, lists, spend, EV, OCR)"}}
     poller --> turn[turn.ts]
     turn --> recall[recall + system prompt cache]
     turn --> claude[claude_session.ts: Claude Agent SDK, Haiku 5.5]
@@ -20,7 +20,7 @@ flowchart TB
 
 ## One chat turn
 
-1. The poller receives a message. Comma commands and whole-message phrasings (weather, calendar, tasks, note and sheet lists) are answered directly, with no model.
+1. The poller receives a message. Comma commands and whole-message phrasings (weather, note and sheet lists, spend, EV, OCR) are handled directly, with no model.
    `load note <slug>` / `unload` (`telegram/note_session.ts`) load one Note for the chat (no Telegram pin) until 15 idle minutes; `web:` or "from latest internet" forces a search; a code-rendered footer under the reply shows the Note and web use, with a Save button.
 2. Otherwise `turn.ts` runs three things in parallel: an optional web-search prefetch, note recall (best FTS match from the cached index), and the system prompt (cached, refreshed in the background).
 3. `claude_session.ts` runs one Claude Agent SDK `query()`. A chat's session is continued with `resume`; its transcript lives under `~/.claude` on the runtime volume.
@@ -34,13 +34,13 @@ An intercept (`src/telegram/prose_intercept.ts`) answers a whole message with no
 - **Add an intercept** only for a frequent, repeatable, low-risk phrasing with a fixed reply (a lookup or a structured write). Open-ended research, summaries and free-form note edits stay on Claude. Never build an intent per phrasing: widen an existing matcher before adding a new entry.
 - **Irreversible actions** (deletes, overwrites) keep the confirmation gate, intercept or not.
 - **Measure before changing.** Every hit logs `intercept:<name>` in `turn_log`; Claude turns log the prompt. Compare per-route hits with Claude prompts that start with show/list/add/delete/update (`ddb conversation`) to find misses, and read at least a month of rows before removing an intercept (zero hits in two weeks is thin, and smoke tests pollute the log).
-- **Fix a miss** by widening the matcher with a regression test for the exact missed phrase, and add the phrase to `test/intercept_overlap.test.ts` if another matcher could also accept it.
+- **Fix a miss** by widening the matcher with a regression test for the exact missed phrase in `test/prose_intercept.test.ts`.
 - **Remove** an intercept only after 30 days of zero hits; delete its matcher and tests together.
 - **Cost:** an intercept saves a full turn (system prompt, recall, tool calls). Prompt-cache hit rate is unaffected because the system prompt stays byte-stable; per-turn data goes in the user message.
 
 ## Reminders
 
-Google stores, Telegram alerts. Calendar and Tasks hold the data; melvbot-created events carry a private `melvbot=reminder|event` tag and no Google popup. A background ticker (`src/reminders/ticker.ts`, started by the poll loop) fetches tagged events every 5 minutes and checks the cache every minute: a reminder pings at its start with Done / Snooze buttons (`rm:` callbacks patch the event in Google), an appointment pings 30 minutes ahead. Sent alerts are deduped in `nudges.sqlite3`. At 19:15 SGT it lists tasks still due or overdue, gated by `[nudges] task_evening`. Task titles there and in the Morning Update link to tasks.google.com (no buttons). One formatter (`src/reminders/format.ts`) renders the Morning Update data, agenda replies, alerts and the `reminders` listing.
+Google stores, Telegram alerts. Calendar and Tasks hold the data; melvbot-created events carry a private `melvbot=reminder|event` tag and no Google popup. A background ticker (`src/reminders/ticker.ts`, started by the poll loop) fetches tagged events every 5 minutes and checks the cache every minute: a reminder pings at its start with Done / Snooze buttons (`rm:` callbacks patch the event in Google), an appointment pings 30 minutes ahead. Sent alerts are deduped in `nudges.sqlite3`. At 19:15 SGT it lists tasks still due or overdue, gated by `[nudges] task_evening`. Task titles there and in the Morning Update link to tasks.google.com (no buttons). One formatter (`src/reminders/format.ts`) renders the Morning Update data and alerts.
 
 ## Memory layers
 
@@ -53,7 +53,7 @@ Google stores, Telegram alerts. Calendar and Tasks hold the data; melvbot-create
 
 ## Module map
 
-Live TypeScript tree under `ts/src`. `index.ts` dispatches the CLI (`doctor`, `sheet`, `note`, `google`, `outlook`, `cron`, `memory`, `turns`, `notify`) or starts the poller.
+Live TypeScript tree under `ts/src`. `index.ts` dispatches the CLI (`doctor`, `sheet`, `note`, `google`, `outlook`, `cron`, `memory`, `turns`, `notify`, `search`, `fetch`) or starts the poller.
 
 | Area | Modules | Responsibility |
 |------|---------|----------------|
@@ -67,6 +67,7 @@ Live TypeScript tree under `ts/src`. `index.ts` dispatches the CLI (`doctor`, `s
 | | `assistant/web_content.ts` | HTML to markdown, size cap, TTL caches |
 | Notes | `note/*` | Google Docs notes |
 | Sheets | `sheet/*` | Spend, EV, rules |
+| Memory | `memory/*` | Change log and undo |
 | Google / Outlook | `google/*`, `outlook/*` | Calendar, Tasks, token handling, mail digest |
 | Reminders | `reminders/*`, `nudges/*` | Ticker, formatter, proactive nudges |
 | Media | `media/*` | Groq STT, Haiku image reading, MiniMax video, Google/MiniMax TTS |

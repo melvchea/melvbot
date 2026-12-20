@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
@@ -26,7 +26,6 @@ test("third card: names, 27th-26th cycle and its own rules Sheet", () => {
 
 test("third card: add, list and void use the owner1b Sheet and ids above 2,000,000", async () => {
   const home = googleHome();
-  appendFileSync(path.join(home.dir, "melvbot.toml"), "");
   const toml = path.join(home.dir, "melvbot.toml");
   writeFileSync(toml, readFileSync(toml, "utf8").replace("[sheets]", '[sheets]\nowner1b_spreadsheet_id = "third"'));
   const restoreDb = setMelvbotEnv({ MELVBOT_DB: path.join(home.dir, "melvbot.db") });

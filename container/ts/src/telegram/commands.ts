@@ -10,11 +10,9 @@ export const COMMAND_TABLE: readonly { name: string; alias: string; help: string
 
 /** Instant (no-model) phrases, shown by `,help`. Whole-message matches only. */
 export const INSTANT_PHRASES: readonly string[] = [
-  "weather / calendar (tomorrow) / tasks / reminders",
-  "make a video of ... / ocr this",
-  "list notes / list sheets / link to <note>",
-  "rename note <x> to <y> / delete note <x> / combine <a> and <b> into <c>",
-  "show spend / show ev / store <card> <merchant> $amt / undo (last note change)",
+  "weather / weather in <place> / ocr this",
+  "list notes / list sheets",
+  "show spend / show ev charges / store <card> <merchant> $amt",
 ];
 
 const COMMAND_ALIASES: Record<string, string> = Object.fromEntries(COMMAND_TABLE.map((c) => [c.alias, c.name]));

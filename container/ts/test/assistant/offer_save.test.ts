@@ -10,11 +10,8 @@ test("a Save offer on a long History still fits one Telegram message, buttons in
   assert.ok(confirmBody("a".repeat(3000), "s".repeat(5000)).length <= 4096);
 });
 
-test("an unknown slug is refused", () => {
+test("a Save offer refuses an unknown slug and ## Rules as its section", () => {
   assert.throws(() => assertOfferSaveAllowed("no-such-note", "## Current pick", ["phone-buy"]), /unknown note slug/);
-});
-
-test("## Rules as a section is refused", () => {
   assert.throws(() => assertOfferSaveAllowed("phone-buy", "## Rules", ["phone-buy"]), /section must be one of/);
 });
 

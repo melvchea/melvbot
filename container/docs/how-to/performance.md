@@ -1,6 +1,6 @@
 # Assistant performance (Melvbot)
 
-Melvbot's TypeScript daemon is the only conversational backend. It runs the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) with `claude-haiku-5-5`, `reasoning = "low"` by default (`off` sends `thinking: disabled`, which Haiku 5.5 ignores: it still thinks adaptively, and about 95% of turns logged `thinking=1`; probed 2026-11-19, anthropics/claude-code#104985); `think:` or complex-prose turns switch to `claude-sonnet-5-5` at effort `medium` for that turn only. `claude_session.ts` runs one `query()` per Telegram turn; the SDK spawns a native `claude` subprocess for it (about 1.5 s of startup, about 220 MiB peak).
+The TypeScript daemon runs the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) with `claude-haiku-5-5` at effort `low` by default; `think:` or complex-prose turns use `claude-sonnet-5-5` at effort `medium` for that turn. `claude_session.ts` runs one `query()` per Telegram turn; the SDK spawns a native `claude` subprocess for it (about 1.5 s startup, 220 MiB peak).
 
 ## Sessions
 
@@ -27,14 +27,14 @@ The session's built-in toolset is empty (`tools: []`, `settingSources: []`, `per
 - **Note reads:** `note get` and `note list` from the model are served in-process from a 30 s cache. Any other `melvbot` call clears it.
 - **Recall:** the best-matching Note is injected from the cached index (SQLite FTS5 plus lexical scoring), with no extra Docs round trip.
 - **Parallel pre-steps:** web prefetch, recall and the system prompt are resolved together before the agent starts.
-- **No model for common reads:** weather, calendar, tasks and note/sheet lists are answered directly (see [Commands & directives](../reference/commands-and-directives.md)), costing no Claude quota.
+- **No model for common requests:** see [Commands & directives](../reference/commands-and-directives.md); intercepts cost no Claude quota.
 
 ## Reviewed, no action
 
-Checked 2026-10-11 on `turn_log` (307 Claude turns since 2026-10-02); don't re-investigate unless the numbers change.
+Don't re-investigate unless `turn_log` numbers change:
 
-- **Memory (notes and recall):** healthy. 15 notes, 2 recall misses in 307 turns, recall adds at most about 1.2K chars per turn, context averages 21K tokens (max 56K, 12 turns over the 40K reset limit). Leave the notes, `MIN_RECALL_SCORE` and `RESUME_CONTEXT_TOKEN_LIMIT` as they are.
-- **1-hour prompt-cache TTL:** rejected. Turns after a 5-60 min gap (62 of 307) re-write about 11K tokens against about 4K under 5 min, but the 1h write price is 1.6× ($0.20 vs $0.125 per MTok) on every write, so the saving (about $0.05 per 10 days) roughly equals the extra cost, and gaps over 1h (45 turns) stay cold either way.
+- **Notes and recall** (checked 2026-10-11): healthy; leave the notes, `MIN_RECALL_SCORE` and `RESUME_CONTEXT_TOKEN_LIMIT` as they are.
+- **1-hour prompt-cache TTL:** rejected; the higher write price cancels the saving.
 
 ## Web tools
 
