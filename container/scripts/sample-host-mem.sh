@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+# Nothing here needs root, and config/state is writable by the bot: drop to the owner.
+if [ "$(id -u)" = 0 ]; then
+    exec runuser -u melvbot -- "$0" "$@"
+fi
+
 # Host RAM sampler for the 3am maint report (Min/Avg/Max over 24h).
 # One concern: append used/total plus Docker and top host RSS, drop old rows.
 # Columns: ts used total docker_bytes top_rss_bytes top_comm

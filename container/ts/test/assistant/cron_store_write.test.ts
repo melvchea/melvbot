@@ -37,3 +37,12 @@ test("deleteAgentJob removes the job and its run slots", () => {
     assert.equal(getJob(job.id), null);
   });
 });
+
+test("a job name with a line break is refused on add and update", () => {
+  withCronDb(() => {
+    const options = { schedule: "0 20 * * 0", prompt: "p" };
+    assert.throws(() => addAgentJob({ ...options, name: "x\n[Service]" }), /single line/);
+    const job = addAgentJob({ ...options, name: "ok" });
+    assert.throws(() => updateAgentJob(job.id, { name: "x\r\nExecStart=y" }), /single line/);
+  });
+});

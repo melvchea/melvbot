@@ -42,6 +42,20 @@ APT_HELD_FILE="${APT_HELD_FILE:-$STATE_DIR/apt-held.txt}"
 DPKG_LOG="${DPKG_LOG:-/var/log/dpkg.log}"
 APT_HISTORY_LOG="${APT_HISTORY_LOG:-/var/log/apt/history.log}"
 LOG="${LOG:-/var/log/melvbot-daily-maint.log}"
+# The bot can write config/ and runtime/. As root, rerun in a private mount
+# namespace where no symlink there is followed, so none can redirect a root write.
+_confine_data_dirs() {
+    for _d in "$MELVBOT_DATA/config" "$MELVBOT_DATA/runtime"; do
+        mount --bind "$_d" "$_d" && mount -o remount,bind,nosymfollow "$_d" || return 1
+    done
+}
+if [ "$(id -u)" = 0 ] && [ "${DAILY_MAINT_SOURCE_ONLY:-}" != 1 ]; then
+    if [ "${MAINT_CONFINED:-}" != 1 ]; then
+        MAINT_CONFINED=1 exec unshare --mount --propagation slave "$0" "$@"
+    fi
+    _confine_data_dirs || { echo "daily-maint: could not confine $MELVBOT_DATA" >&2; exit 1; }
+fi
+
 # Age filter for buildx prune. 168h = 7 days. The 8 GiB cap below still drops older records once the cache is over the cap.
 BUILDER_PRUNE_UNTIL="${BUILDER_PRUNE_UNTIL:-168h}"
 # 8 GiB. Same integer is passed to Docker --max-used-space and used in comparisons.

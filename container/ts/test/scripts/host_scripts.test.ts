@@ -217,6 +217,55 @@ test("sdk update holds when the checkout has local changes", async () => {
   assert.doesNotMatch(calls, /^(npm|ddeploy)|push/m);
 });
 
+test("maint confines both bot-writable folders with nosymfollow", async () => {
+  await withTempDir("maint-confine-", (dir) => {
+    const calls = path.join(dir, "calls.log");
+    writeExecutable(path.join(dir, "mount"), `echo "$*" >> "${calls}"`);
+    const run = spawnSync("sh", ["-c", '. "$0"; _confine_data_dirs', "./daily-maint-melvbot.sh"], {
+      cwd: scriptsDir,
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        DAILY_MAINT_SOURCE_ONLY: "1",
+        MELVBOT_DATA: "/data",
+        LOG: path.join(dir, "log"),
+      },
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0);
+    const got = readFileSync(calls, "utf8");
+    for (const sub of ["config", "runtime"]) {
+      assert.ok(got.includes(`remount,bind,nosymfollow /data/${sub}\n`));
+    }
+  });
+});
+
+test("cron installer skips jobs that could add unit lines or leave the unit folder", async () => {
+  await withTempDir("cron-units-", (dir) => {
+    const code = [
+      "import sqlite3, sys, runpy, pathlib",
+      "m = runpy.run_path(sys.argv[1])",
+      "d = pathlib.Path(sys.argv[2])",
+      "c = sqlite3.connect(d / 'j.db')",
+      "c.execute('create table cron_jobs (id, name, schedule, on_calendar, enabled)')",
+      "rows = [('abc', 'ok', '0 7 * * *', None), ('bad1', 'x\\n[Service]', '0 7 * * *', None),",
+      "        ('bad2', 'y', '', '*-*-* 1:00\\nX=1'), ('../up', 'z', '0 7 * * *', None)]",
+      "c.executemany('insert into cron_jobs values (?, ?, ?, ?, 1)', rows)",
+      "c.commit()",
+      "_, skipped = m['write_units_from_db'](db_path=d / 'j.db', out_dir=d / 'out')",
+      "print(sorted(skipped), sorted(p.name for p in (d / 'out').iterdir()))",
+    ].join("\n");
+    const run = spawnSync("python3", ["-I", "-c", code, path.join(scriptsDir, "install-cron-timers.py"), dir], {
+      encoding: "utf8",
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(
+      run.stdout.trim(),
+      "['../up', 'bad1', 'bad2'] ['melvbot-cron-abc.service', 'melvbot-cron-abc.timer']",
+    );
+  });
+});
+
 // apt age gate: security waits one night, the rest 3 days, kernel/docker 7 days even from -security.
 test("apt_min_age_for: security 23h, other 3d, kernel and docker 7d even from -security", () => {
   const script = path.join(scriptsDir, "daily-maint-melvbot.sh");

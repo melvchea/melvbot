@@ -155,11 +155,20 @@ function assertEditableAgentJob(job: CronJob | null, id: string): CronJob {
   return job;
 }
 
+/** The name goes into a root-run systemd unit: one line only. */
+function cleanJobName(raw: string): string {
+  const name = raw.trim();
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name)) {
+    throw new Error("name must be a single line");
+  }
+  return name;
+}
+
 export function addAgentJob(options: { name: string; schedule: string; prompt: string }): CronJob {
   assertValidAgentSchedule(options.schedule);
   assertMinimumInterval(options.schedule);
   assertAgentPromptLength(options.prompt);
-  const name = options.name.trim();
+  const name = cleanJobName(options.name);
   if (!name) {
     throw new Error("name must not be empty");
   }
@@ -181,7 +190,7 @@ export function updateAgentJob(
   changes: { name?: string; schedule?: string; prompt?: string },
 ): CronJob {
   const existing = assertEditableAgentJob(getJob(id), id);
-  const name = changes.name?.trim() || existing.name;
+  const name = cleanJobName(changes.name ?? "") || existing.name;
   const schedule = changes.schedule ?? existing.schedule;
   const prompt = changes.prompt ?? existing.prompt;
   if (changes.schedule !== undefined) {

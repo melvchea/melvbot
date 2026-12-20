@@ -15,6 +15,7 @@ from pathlib import Path
 _SYSTEMD_DIR = Path("/etc/systemd/system")
 _CRON_DOW = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 _CALENDAR_TZ = "Asia/Singapore"
+_JOB_ID = re.compile(r"[0-9a-z_]+")
 _UNIT_HEADER = re.compile(r"^# (melvbot-cron-[0-9a-f]+\.(?:service|timer))$")
 # Kept in sync with melvbot.cron.store.TRIGGERED. This script stays stdlib-only so
 # it can run on the host without the project venv, hence the duplicate constant.
@@ -144,6 +145,16 @@ def calendar_for_job(on_calendar: str | None, schedule: str) -> str:
         raise
 
 
+def _check_job(job_id: str, *fields: str | None) -> None:
+    """The bot writes cron_jobs.db and these units run as root: refuse anything
+    that could add a unit line or leave the unit directory."""
+    if not _JOB_ID.fullmatch(job_id):
+        raise ValueError(f"bad job id: {job_id!r}")
+    for field in fields:
+        if field and not field.isprintable():
+            raise ValueError(f"control character in job field: {field!r}")
+
+
 def _wait_for_container(container_name: str) -> str:
     return (
         "/bin/sh -c '"
@@ -210,9 +221,10 @@ def write_units_from_db(
         service_path = out_dir / f"{unit}.service"
         timer_path = out_dir / f"{unit}.timer"
         try:
+            _check_job(job_id, name, schedule, on_calendar)
             calendar = calendar_for_job(on_calendar, schedule)
         except ValueError as exc:
-            print(f"skip {unit}: {exc}", file=sys.stderr)
+            print(f"skip {unit!r}: {exc}", file=sys.stderr)
             skipped.append(job_id)
             continue
         service_path.write_text(
