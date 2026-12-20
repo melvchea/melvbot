@@ -41,7 +41,7 @@ Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `me
 - Batch open requests and decisions into one AskUserQuestion. Before an edit, agent launch or deploy that the user has not already approved item by item, ask "Are all prompts and decisions in?" and act only on yes; a new request restarts the check. Verify (tsc plus touched tests) before reporting done.
 - Commands for the user to paste (Termius wraps lines): a fenced block, every line under 50 chars including `! `, broken with `\` outside quotes, long values built from short `X=...` vars, no quote or `|` across a break; otherwise a script with a one-line call. `~/melvbot-storage/container/...` is too long: `cd` or set `D=...` first.
 - Write files with the Edit tool (Write for new files), never shell redirects or heredocs, and never ask the user to run a `!` command for it; fall back to `!` only if Edit is denied. Change `.claude/settings.json` with Edit too: its built-in prompt is the yes/no; if denied, report it.
-- Answers of 10 lines or fewer, no recaps; narrow reads, no re-reads; one task per session, `/clear` after each outcome.
+- Keep answers short (about 10 lines) and skip recaps, but give a requested report or audit in full; narrow reads, no re-reads; one task per session, `/clear` after each outcome.
 
 ## Recurring requests
 - Best practice: research current forums and docs on the web, keep only measures practical for this single-user assistant (no enterprise overkill, nothing already covered), list them as P0/P1/P2 with one yes/no ask per item.

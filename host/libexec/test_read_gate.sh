@@ -4,7 +4,7 @@ set -euo pipefail
 readonly DIR="${HOME}/melvbot-storage/host/libexec"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
-head -c 20000 /dev/zero | tr '\0' a >"${tmp}/big.txt"
+head -c 40000 /dev/zero | tr '\0' a >"${tmp}/big.txt"
 echo hi >"${tmp}/small.txt"
 
 gate() { printf '{"tool_name":"%s","cwd":"%s","tool_input":%s}' "$1" "${tmp}" "$2" | XDG_STATE_HOME="${tmp}" "${DIR}/read-gate" | jq -r '.hookSpecificOutput.permissionDecision // "allow"'; }

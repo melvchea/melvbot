@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Read|Bash): deny context dumps and name the narrower call. Denies a full-file Read
-# (no offset/limit/pages) over 16 KB, `cat FILE...` over 16 KB with no pipe/redirect, and curl/wget
+# (no offset/limit/pages) over 32 KB, `cat FILE...` over 32 KB with no pipe/redirect, and curl/wget
 # with no output flag/pipe/redirect. Image and PDF reads pass; `allow_large: true` is the explicit override.
 in=$(cat)
-cap=16384
+cap=32768
 log=${XDG_STATE_HOME:-$HOME/.local/state}/melvbot/read-gate.tsv
 deny() { mkdir -p "${log%/*}" 2>/dev/null; printf '%s\t%s\n' "$(date +%F)" "${2:-0}" >>"$log" 2>/dev/null; jq -n --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'; exit 0; }
 cwd=$(jq -r '.cwd // ""' <<<"$in")
