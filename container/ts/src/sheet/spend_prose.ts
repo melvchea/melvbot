@@ -258,6 +258,56 @@ function splitAfterAmounts(segment: string[]): string[][] {
   return valid ? chunks : [segment];
 }
 
+/** "KFC $11.55 and Shopee $5.73": one entry per segment; any segment without exactly one amount leaves it to Claude. */
+function entriesFromTokens(tokens: string[], spentOn: string): SpendAddEntry[] | null {
+  const segments = tokens
+    .join(" ")
+    .split(/\s+(?:and|&)\s+|\s*,\s+/i)
+    .map((segment) => segment.split(/\s+/).filter((token) => token.length > 0))
+    .flatMap(splitAfterAmounts);
+  const entries: SpendAddEntry[] = [];
+  for (const segment of segments) {
+    const amountIdxs = segment.flatMap((token, i) => (AMOUNT_ONLY_RE.test(token) ? [i] : []));
+    if (amountIdxs.length === 0 || (amountIdxs.length !== 1 && segments.length > 1)) {
+      return null;
+    }
+    const amountIdx = amountIdxs[amountIdxs.length - 1];
+    const amount = cleanAmount(segment[amountIdx]);
+    segment.splice(amountIdx, 1);
+    const merchant = cleanMerchant(segment.join(" ").replace(/^(?:at|on|for|in)\s+/i, ""));
+    if (!merchant || new RegExp(AMOUNT_BODY, "i").test(merchant)) {
+      return null;
+    }
+    entries.push({ spentOn, merchant, amount });
+  }
+  return entries;
+}
+
+/** "20 Dec Snacks $1 21 Dec Snacks $2": date-led groups on one line. undefined = not this shape; null = shape but invalid. */
+function parseDateGroups(tokens: string[], today: string): SpendAddEntry[] | null | undefined {
+  const starts: { at: number; used: number; iso: string | null }[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const found = dateAt(tokens, i, today);
+    if (found) {
+      starts.push({ at: i, used: found.used, iso: found.iso });
+      i += found.used - 1;
+    }
+  }
+  if (starts.length < 2 || starts[0].at !== 0) {
+    return undefined;
+  }
+  const entries: SpendAddEntry[] = [];
+  for (const [n, start] of starts.entries()) {
+    const end = starts[n + 1]?.at ?? tokens.length;
+    const group = entriesFromTokens(tokens.slice(start.at + start.used, end), start.iso ?? "");
+    if (!start.iso || !group) {
+      return null;
+    }
+    entries.push(...group);
+  }
+  return entries;
+}
+
 /** Single-line form: verb, optional card, merchant, amount and optional date in any order after the verb. */
 function parseSingleAdd(line: string, today: string, allowNoCard = false): SpendAddDirective | null {
   const rest0 = ADD_VERB_RE.exec(line.trim())?.groups?.rest;
@@ -282,6 +332,10 @@ function parseSingleAdd(line: string, today: string, allowNoCard = false): Spend
     }
   }
   const tokens = rest.split(/\s+/).filter((token) => token.length > 0);
+  const grouped = parseDateGroups(tokens, today);
+  if (grouped !== undefined) {
+    return grouped && (card || allowNoCard || !/^(?:add|update)\b/i.test(line)) ? { card, entries: grouped } : null;
+  }
   let spentOn: string | null = null;
   for (let i = 0; i < tokens.length && spentOn === null; i += 1) {
     const found = dateAt(tokens, i, today);
@@ -294,31 +348,9 @@ function parseSingleAdd(line: string, today: string, allowNoCard = false): Spend
       tokens.splice(start, found.used + (i - start));
     }
   }
-  // "KFC $11.55 and Shopee $5.73": one entry per segment; any segment without exactly one amount leaves it to Claude.
-  const segments = tokens
-    .join(" ")
-    .split(/\s+(?:and|&)\s+|\s*,\s+/i)
-    .map((segment) => segment.split(/\s+/).filter((token) => token.length > 0))
-    .flatMap(splitAfterAmounts);
-  const entries: SpendAddEntry[] = [];
-  for (const segment of segments) {
-    const amountIdxs = segment.flatMap((token, i) => (AMOUNT_ONLY_RE.test(token) ? [i] : []));
-    if (amountIdxs.length !== 1) {
-      if (segments.length > 1) {
-        return null;
-      }
-      if (amountIdxs.length === 0) {
-        return null;
-      }
-    }
-    const amountIdx = amountIdxs[amountIdxs.length - 1];
-    const amount = cleanAmount(segment[amountIdx]);
-    segment.splice(amountIdx, 1);
-    const merchant = cleanMerchant(segment.join(" ").replace(/^(?:at|on|for|in)\s+/i, ""));
-    if (!merchant || new RegExp(AMOUNT_BODY, "i").test(merchant)) {
-      return null;
-    }
-    entries.push({ spentOn: spentOn ?? today, merchant, amount });
+  const entries = entriesFromTokens(tokens, spentOn ?? today);
+  if (!entries) {
+    return null;
   }
   if (!card && !allowNoCard && /^(?:add|update)\b/i.test(line)) {
     return null;

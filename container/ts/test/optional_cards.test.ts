@@ -70,6 +70,17 @@ test("fourth card: named in a store line, not swallowed into the merchant", () =
   }
 });
 
+test("one line with several dated groups is split per date", () => {
+  const parsed = parseSpendAddDirective("store CardFour spend 20 Dec 2026 Snacks $1.79 Snacks $7.14 21 Dec 2026 Snacks 8.26 22 Dec 2026 NishiHoppo $791.22", new Date("2026-12-22T04:00:00Z"));
+  assert.deepEqual(parsed?.card, fourthCard);
+  assert.deepEqual(parsed?.entries.map((e) => [e.spentOn, e.merchant, e.amount]), [
+    ["2026-12-20", "Snacks", "1.79"],
+    ["2026-12-20", "Snacks", "7.14"],
+    ["2026-12-21", "Snacks", "8.26"],
+    ["2026-12-22", "NishiHoppo", "791.22"],
+  ]);
+});
+
 test("fourth card: calendar month cycle and totals without a target", () => {
   assert.deepEqual(spendCycle(fourthCard, "2026-12-28"), { cycleStart: "2026-12-01", cycleEnd: "2026-12-31" });
   assert.equal(spendTelegramTotals(59.46, 0, null), "Spent $59.46");
