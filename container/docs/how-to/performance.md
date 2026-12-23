@@ -18,7 +18,7 @@ docker exec melvbot melvbot doctor --probe  # one live Haiku call
 
 ## Tools
 
-The session's built-in toolset is empty (`tools: []`, `settingSources: []`, `permissionMode: "dontAsk"`). Only the in-process `melvbot` MCP server is allowed: `melvbot_cli`, `read_rule`, `web_search`, `web_search_read`, `web_fetch`, `maps_search`, `maps_route`, `generate_video`, `offer_save` (`custom_tools.ts`). `web_search` takes `queries` (1-3, run in parallel, grouped per query) or `query`; `web_search_read` searches and reads the top 1-2 result pages in one call. Confirmation gating and the untrusted-content write guard run inside those tools.
+The session's built-in toolset is empty (`tools: []`, `settingSources: []`, `permissionMode: "dontAsk"`). Only the in-process `melvbot` MCP server is allowed: `melvbot_cli`, `read_rule`, `web_search`, `web_search_read`, `web_fetch`, `maps_search`, `maps_route`, `generate_video`, `offer_save` (`custom_tools.ts`). `web_search` takes `queries` (1-3, run in parallel, grouped per query) or `query`; `web_search_read` searches and reads the top 1-3 result pages in one call. Confirmation gating and the untrusted-content write guard run inside those tools.
 
 ## What keeps turns fast
 

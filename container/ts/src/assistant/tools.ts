@@ -31,7 +31,7 @@ export const WEB_FETCH_MAX_URLS = 3;
 export const WEB_FETCH_PROVIDER_MS = 8_000;
 export const WEB_SEARCH_MAX_QUERIES = 3;
 export const WEB_SEARCH_READ_MAX_QUERIES = 2;
-export const WEB_SEARCH_READ_MAX_PAGES = 2;
+export const WEB_SEARCH_READ_MAX_PAGES = 3;
 /** Domains that block bots or paywall; fetching them wastes the deadline. Subdomains included. */
 export const HOSTILE_DOMAINS: ReadonlySet<string> = new Set([
   "investing.com",
