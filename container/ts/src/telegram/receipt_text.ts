@@ -100,7 +100,7 @@ export function friendlyCliOutput(stdout: string): string {
       }
       return lines.join("\n");
     }
-    return pinResultText(parsed as Record<string, unknown>) ?? voidResultText(parsed as Record<string, unknown>) ?? googleResultText(parsed as Record<string, unknown>) ?? trimmed;
+    return pinResultText(parsed as Record<string, unknown>) ?? spendBatchText(parsed as Record<string, unknown>) ?? voidResultText(parsed as Record<string, unknown>) ?? googleResultText(parsed as Record<string, unknown>) ?? trimmed;
   } catch {
     return trimmed;
   }
@@ -112,6 +112,25 @@ function pinResultText(parsed: Record<string, unknown>): string | null {
     return null;
   }
   return `Connected ${sheetLabel(parsed.name as SheetName)}\n${googleSheetEditUrl(parsed.spreadsheet_id)}`;
+}
+
+type BatchEntry = { inserted?: boolean; entry?: { merchant?: string; amount?: string; spent_on?: string } };
+
+/** `sheet spend add` batch results ({voided: number[], added, telegram_totals}) as plain lines; null for any other JSON. */
+function spendBatchText(parsed: Record<string, unknown>): string | null {
+  if (!Array.isArray(parsed.voided) || !Array.isArray(parsed.added)) {
+    return null;
+  }
+  const lines: string[] = [];
+  if (parsed.voided.length > 0) {
+    lines.push(`Voided ${parsed.voided.length === 1 ? "entry" : "entries"} ${parsed.voided.join(", ")}.`);
+  }
+  for (const item of parsed.added as BatchEntry[]) {
+    const entry = item.entry ?? {};
+    lines.push(`${item.inserted === false ? "Already logged" : "Logged"} ${entry.merchant} $${entry.amount} (${entry.spent_on}).`);
+  }
+  const totals = typeof parsed.telegram_totals === "string" ? parsed.telegram_totals : "";
+  return totals ? `${lines.join("\n")}\n\n${totals}` : lines.join("\n");
 }
 
 /** `sheet spend void` results ({voided: true, id | ids}) as one plain sentence; null for any other JSON. */

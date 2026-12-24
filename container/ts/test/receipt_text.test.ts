@@ -20,4 +20,15 @@ test("friendlyCliOutput shows the message of a flat receipt", () => {
 test("friendlyCliOutput words spend void results as plain text", () => {
   assert.equal(friendlyCliOutput('{\n  "voided": true,\n  "id": 1000088\n}'), "Voided entry 1000088.");
   assert.equal(friendlyCliOutput('{"voided":true,"ids":[1,2]}'), "Voided entries 1, 2.");
+  assert.equal(
+    friendlyCliOutput(
+      JSON.stringify({
+        voided: [153],
+        added: [{ inserted: true, entry: { merchant: "McDonald's", amount: "43.15", spent_on: "2026-12-24" } }],
+        added_total: "43.15",
+        telegram_totals: "$509.20 to Target $1,000",
+      }),
+    ),
+    "Voided entry 153.\nLogged McDonald's $43.15 (2026-12-24).\n\n$509.20 to Target $1,000",
+  );
 });
