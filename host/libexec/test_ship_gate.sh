@@ -40,6 +40,10 @@ expect "same change asked once" 0 "$(gate 'done')"
 git commit -q -am b
 expect "unpushed commit blocks" 2 "$(gate 'done')"
 git push -q
+echo "$(git rev-parse HEAD~1:container) id" >"${tmp}/state/ddeploy-tree"
+expect "host-only change passes" 0 "$(gate 'done')"
+mkdir -p container/ts && echo c >container/ts/x && git add container/ts/x && git commit -q -m c && git push -q
+expect "image change blocks" 2 "$(gate 'done')"
 echo "$(git rev-parse HEAD:container) id" >"${tmp}/state/ddeploy-tree"
 expect "pushed and deployed passes" 0 "$(gate 'done')"
 echo "ship-gate tests passed"

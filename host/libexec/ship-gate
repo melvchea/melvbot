@@ -31,6 +31,9 @@ if [ -n "$changes$(git rev-list '@{u}..HEAD' 2>/dev/null)" ]; then
 fi
 
 tree=$(git rev-parse HEAD:container 2>/dev/null) || exit 0
-[ "$(cut -d' ' -f1 "$state/ddeploy-tree" 2>/dev/null)" = "$tree" ] && exit 0
+deployed=$(cut -d' ' -f1 "$state/ddeploy-tree" 2>/dev/null)
+[ "$deployed" = "$tree" ] && exit 0
+# Host-only changes (scripts/, deploy/, docs/, tests/) never reach the image: nothing to deploy.
+[ -n "$deployed" ] && git diff --quiet "$deployed" "$tree" -- ts docker Dockerfile.node docker-compose.yml websrchfetchd 2>/dev/null && exit 0
 [ "$("${CI_GATE:-$here/ci-gate}" "$(git rev-parse HEAD)")" = pass ] || exit 0
 once deploy "$tree" "container/ is pushed, CI is green and it is not deployed: run bare ddeploy now; its prompt is the yes/no. If denied, end with a statement."
