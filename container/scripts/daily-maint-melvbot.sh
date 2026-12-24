@@ -63,6 +63,8 @@ BUILDER_PRUNE_MAX_USED_BYTES="${BUILDER_PRUNE_MAX_USED_BYTES:-8589934592}"
 # Decimal SI display (e.g. 6.214GB) rounds at about 0.001GB = 1e6 bytes.
 BUILDER_CACHE_ROUNDING_TOLERANCE_BYTES="${BUILDER_CACHE_ROUNDING_TOLERANCE_BYTES:-1000000}"
 CONTAINER_PRUNE_UNTIL="${CONTAINER_PRUNE_UNTIL:-24h}"
+# Unused images younger than 7 days stay, so base layers are not re-pulled nightly.
+IMAGE_PRUNE_UNTIL="${IMAGE_PRUNE_UNTIL:-168h}"
 JOURNAL_VACUUM_SIZE="${JOURNAL_VACUUM_SIZE:-32M}"
 REBOOT_DELAY_MIN="${REBOOT_DELAY_MIN:-5}"
 # Security candidates wait 23h: one 3am cycle, with an hour of slack if the
@@ -79,7 +81,6 @@ APT_WITHDRAWN_FILE="${APT_WITHDRAWN_FILE:-$STATE_DIR/apt-withdrawn.txt}"
 MAINT_REPORT_JOB_ID="${MAINT_REPORT_JOB_ID:-8c208d765865}"
 MAINT_REPORT_TIMEOUT_SEC="${MAINT_REPORT_TIMEOUT_SEC:-600}"
 FAIL_DETAIL_MAX_CHARS="${FAIL_DETAIL_MAX_CHARS:-240}"
-STATS_CONTAINER_MELVBOT="${STATS_CONTAINER_MELVBOT:-melvbot}"
 MELVBOT_COMPOSE_BIN="${MELVBOT_COMPOSE_BIN:-/home/melvbot/.local/bin/melvbot-compose}"
 HEALTH_RETRIES="${HEALTH_RETRIES:-12}"
 HEALTH_INTERVAL_SEC="${HEALTH_INTERVAL_SEC:-5}"
@@ -99,7 +100,6 @@ TIMER_SYNC_PATH="${TIMER_SYNC_PATH:-melvbot-timer-sync.path}"
 SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
 MEM_SAMPLE_SERVICE="${MEM_SAMPLE_SERVICE:-melvbot-mem-sample.service}"
 MEM_SAMPLE_TIMER="${MEM_SAMPLE_TIMER:-melvbot-mem-sample.timer}"
-MEM_SAMPLE_SCRIPT="${MEM_SAMPLE_SCRIPT:-$MELVBOT_REPO/scripts/sample-host-mem.sh}"
 
 # MAINT_DRY_RUN=1: log the step list without running anything that changes the host (only the
 # so nothing changes); the real log, state and report files stay untouched.
@@ -671,10 +671,6 @@ check_mem_sample_timer_enabled() {
     "$SYSTEMCTL" is-enabled "$MEM_SAMPLE_TIMER" >/dev/null
 }
 
-run_sample_host_mem() {
-    sh "$MEM_SAMPLE_SCRIPT"
-}
-
 run_prune_cron_slots() {
     command -v docker >/dev/null 2>&1 || return 0
     docker exec melvbot melvbot cron prune-slots
@@ -776,13 +772,6 @@ run_apt_status() {
             echo "none"
         fi
     } > "$APT_STATUS_FILE"
-}
-
-run_docker_stats() {
-    command -v docker >/dev/null 2>&1 || return 0
-    docker stats --no-stream --format \
-        '{{.Name}} mem={{.MemUsage}} cpu={{.CPUPerc}}' \
-        "$STATS_CONTAINER_MELVBOT" >> "$LOG" 2>&1
 }
 
 archive_maint_report() {
@@ -894,7 +883,6 @@ track "apt autoremove" run_apt_autoremove_if_needed
 track_optional "grow root filesystem" run_grow_root_fs
 track "stale workspace cleanup" run_stale_workspace_cleanup
 track "data backup" run_data_backup
-track "systemd-tmpfiles --clean" systemd-tmpfiles --clean
 track "logrotate config" run_sync_logrotate
 track "ram host config" run_sync_ram_host_config
 track "sync cron timers" run_sync_cron_timers
@@ -910,14 +898,12 @@ track_optional "claude session prune" run_prune_claude_sessions
 track "docker container prune" run_container_prune
 track "docker builder prune" run_builder_prune
 track_optional "host package caches" run_prune_host_package_caches
-track "docker stats" run_docker_stats
 track "journalctl vacuum" run_journal_vacuum
 track "apt status file" run_apt_status
 if [ "$(date +%u)" = 7 ]; then
     track "weekly melvbot rebuild" run_weekly_melvbot_rebuild
 fi
 track "post-maint functional tests" run_post_maint_functional_tests
-track "host mem sample" run_sample_host_mem
 if [ "${MAINT_DRY_RUN:-}" = 1 ]; then
     finish_summary
     exit $?

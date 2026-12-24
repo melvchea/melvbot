@@ -6,7 +6,7 @@
 
 run_docker_cleanup() {
     command -v docker >/dev/null 2>&1 || return 0
-    docker image prune -a -f >> "$LOG" 2>&1
+    docker image prune -a -f --filter "until=$IMAGE_PRUNE_UNTIL" >> "$LOG" 2>&1
 }
 
 # Convert Docker decimal SI display (6.214GB, 4.096kB, 0B, "7.248GB (100%)")
