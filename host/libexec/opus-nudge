@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# UserPromptSubmit hook: remind the user to switch to Opus 5.5 medium for architecture, security design, unclear root causes or after Sonnet high failed. A hook cannot switch models; it never blocks.
+# UserPromptSubmit hook: remind the user to switch to Opus 5.6 medium for architecture, security design, unclear root causes or after Sonnet high failed. A hook cannot switch models; it never blocks.
 input=$(cat)
 prompt=$(jq -r '.prompt // ""' <<<"$input") || exit 0
 [[ $prompt == /* ]] && exit 0
@@ -7,4 +7,4 @@ grep -Eiq '\barchitect(ure|ural)?\b|\bsecurity (design|architecture|model)\b|\bt
 # Quiet when the last reply already came from Opus.
 log=$(jq -r '.transcript_path // ""' <<<"$input")
 [[ -f $log ]] && tail -n 50 -- "$log" | grep -o '"model":"claude-[^"]*"' | tail -n 1 | grep -q opus && exit 0
-jq -nc '{systemMessage: "Hard task: consider Opus 5.5 medium (/model opus, then /effort medium). Best right after /clear."}'
+jq -nc '{systemMessage: "Hard task: consider Opus 5.6 medium (/model opus, then /effort medium). Best right after /clear."}'

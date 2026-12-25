@@ -11,6 +11,7 @@
 /.zprofile
 /.zshrc
 /.claude/*
+!/.claude/rules/
 !/.claude/settings.json
 */**/.claude/
 container/tests/
