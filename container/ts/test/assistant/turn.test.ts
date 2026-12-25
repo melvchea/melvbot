@@ -30,7 +30,7 @@ function fakeClaudeTurn(script: {
       inputTokens: 10,
       outputTokens: 5,
       pendingConfirmation: script.pendingConfirmation,
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
     };
   };
   return { calls, run };
@@ -160,6 +160,6 @@ test("think trigger: prefix is stripped, prose rule triggers, a short plain mess
     assert.equal((await run(`summarise this ${pasted}`)).think, true);
     const turns = recentTurns(1, dbPath);
     assert.deepEqual(turns.map((t) => t.thinkRule), ["prefix", "compare", null, null, null, null, null, "prefix", "web", null, null, null, null, null, null, "long"]);
-    assert.equal(turns[0].model, "claude-sonnet-5-5");
+    assert.equal(turns[0].model, "claude-sonnet-5-6");
   });
 });

@@ -3,7 +3,7 @@
 Telegram personal assistant. TypeScript daemon in `container/ts`, run as the `melvbot` Docker container.
 
 ## Stack
-- Agent: Claude Agent SDK, Claude subscription login only (no API key; shares the Pro quota with the host CLI). Haiku 5.5 at effort low by default (it ignores `thinking: disabled`, anthropics/claude-code#104985); `think:` or complex-prose turns run Sonnet 5.5 at effort medium.
+- Agent: Claude Agent SDK, Claude subscription login only (no API key; shares the Pro quota with the host CLI). Haiku 5.5 at effort low by default (it ignores `thinking: disabled`, anthropics/claude-code#104985); `think:` or complex-prose turns run Sonnet 5.6 at effort medium.
 - Routing: non-LLM `,commands` and prose intercepts (`src/telegram/prose_intercept.ts`), then Claude. Images (vision, OCR): Haiku 5.5 image block; video: MiniMax-M3; voice and audio: Groq Whisper.
 - Intercept rules (add, measure, fix, remove): `container/docs/explanation/architecture.md`. Every Claude turn is logged with its prompt in `turn_log` (`melvbot turns`; host `dturns` for the weekly review).
 - Runtime rule files: `host/assistant/prompts/`; host helpers and hooks: `host/README.md`.

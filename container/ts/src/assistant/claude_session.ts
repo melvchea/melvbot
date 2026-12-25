@@ -28,7 +28,7 @@ import { THINK_BUDGET_TOKENS } from "./think_trigger.js";
 /** `think:` / complex-prose turns run at this effort; the session effort comes from `reasoning`. */
 const THINK_EFFORT = "medium" as const;
 /** `think:` / complex-prose turns also switch the live process to this model for that turn only. */
-const THINK_MODEL = "claude-sonnet-5-5";
+const THINK_MODEL = "claude-sonnet-5-6";
 /** No SDK message for this long (and no tool running) means the turn is hung; the CLI streams deltas, so real work never goes this quiet. */
 export const STALL_TIMEOUT_MS = 60_000;
 /** Same, while a tool call is in flight (CLI tools and web fetches can legitimately be silent for a while). */

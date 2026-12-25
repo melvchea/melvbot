@@ -1,6 +1,6 @@
 # Assistant performance (Melvbot)
 
-The TypeScript daemon runs the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) with `claude-haiku-5-5` at effort `low` by default; `think:` or complex-prose turns use `claude-sonnet-5-5` at effort `medium` for that turn. `claude_session.ts` runs one `query()` per Telegram turn; the SDK spawns a native `claude` subprocess for it (about 1.5 s startup, 220 MiB peak).
+The TypeScript daemon runs the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) with `claude-haiku-5-5` at effort `low` by default; `think:` or complex-prose turns use `claude-sonnet-5-6` at effort `medium` for that turn. `claude_session.ts` runs one `query()` per Telegram turn; the SDK spawns a native `claude` subprocess for it (about 1.5 s startup, 220 MiB peak).
 
 ## Sessions
 
