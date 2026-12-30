@@ -98,6 +98,12 @@ run_claude_sdk_update() {
         return 0
     fi
 
+    # Files left by an earlier root run make npm fail with EACCES; hand them back first.
+    if [ "$(id -u)" = 0 ] && [ -d "$CLAUDE_SDK_TS_DIR/node_modules" ]; then
+        chown -R -h "$CLAUDE_SDK_USER:" "$CLAUDE_SDK_TS_DIR/node_modules" >>"$LOG" 2>&1 \
+            || log "claude sdk: could not fix node_modules ownership"
+    fi
+
     _tmp="$(_sdk_as_user mktemp -d)" || return 1
     _sdk_as_user cp "$CLAUDE_SDK_TS_DIR/package.json" "$CLAUDE_SDK_TS_DIR/package-lock.json" "$_tmp/"
     _committed=0

@@ -155,6 +155,8 @@ async function runSdkUpdate(c: { ci?: string; dirty?: boolean }): Promise<{ stat
     const stub = (name: string, body = ""): void =>
       writeExecutable(path.join(bin, name), `echo "${name} $*" >> "${calls}"\n${body}`);
     stub("npm");
+    stub("chown");
+    mkdirSync(path.join(dir, "node_modules"));
     stub("dverify");
     stub("ddeploy");
     stub("ci-gate", `echo ${c.ci ?? "pass"}`);
@@ -198,7 +200,8 @@ async function runSdkUpdate(c: { ci?: string; dirty?: boolean }): Promise<{ stat
 test("sdk update deploys only after the push passes CI, without install scripts", async () => {
   const { status, calls } = await runSdkUpdate({});
   assert.equal(status, 0);
-  assert.match(calls, /npm install .*--ignore-scripts/);
+  // Root-owned leftovers in node_modules are handed back before npm runs.
+  assert.match(calls, /chown -R -h melvbot: \S+node_modules\n[\s\S]*npm install .*--ignore-scripts/);
   assert.match(calls, /commit -q -m Update packages/);
   assert.match(calls, /push -q origin main[\s\S]*ci-gate abc[\s\S]*ddeploy \n/);
   assert.doesNotMatch(calls, /--no-ci/);
