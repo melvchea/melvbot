@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Stop hook: before a turn ends, make Claude run dpush / ddeploy so their permission prompts ask the user
-# yes/no, and never let it tell the user to paste them. Blocks once per change set, so a "no" sticks.
+# Stop hook: before a turn ends, make Claude run dpush (its permission prompt asks the user yes/no) and
+# prompt the user to run `! ddeploy` (auto mode blocks Claude from deploying). Blocks once per change set.
 input=$(cat)
 msg=$(jq -r '.last_assistant_message // ""' <<<"$input")
 block() { echo "$1" >&2; exit 2; }
 if [ "$(jq -r '.stop_hook_active // false' <<<"$input")" != true ] &&
-  grep -Eiq '! *(dpush|ddeploy)|(^|[.:] +|please |you (can |should |need to )?)(run|type|paste) +`?(dpush|ddeploy)' <<<"$msg"; then
-  block "Do not tell the user to run dpush or ddeploy: run it yourself as a bare Bash call (its permission prompt is the yes/no)."
+  grep -Eiq '! *dpush|(^|[.:] +|please |you (can |should |need to )?)(run|type|paste) +`?dpush' <<<"$msg"; then
+  block "Do not tell the user to run dpush: run it yourself as a bare Bash call (its permission prompt is the yes/no)."
 fi
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 cd "${SHIP_GATE_REPO:-$here/../..}" || exit 0
@@ -36,4 +36,4 @@ deployed=$(cut -d' ' -f1 "$state/ddeploy-tree" 2>/dev/null)
 # Host-only changes (scripts/, deploy/, docs/, tests/) never reach the image: nothing to deploy.
 [ -n "$deployed" ] && git diff --quiet "$deployed" "$tree" -- ts docker Dockerfile.node docker-compose.yml websrchfetchd 2>/dev/null && exit 0
 [ "$("${CI_GATE:-$here/ci-gate}" "$(git rev-parse HEAD)")" = pass ] || exit 0
-once deploy "$tree" "container/ is pushed, CI is green and it is not deployed: run bare ddeploy now; its prompt is the yes/no. If denied, end with a statement."
+once deploy "$tree" "container/ is pushed, CI is green and it is not deployed: do not run ddeploy yourself; end with a statement telling the user to run ! ddeploy."
